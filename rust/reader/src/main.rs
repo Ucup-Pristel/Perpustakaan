@@ -14,7 +14,7 @@ use axum::{
     routing::get,
 };
 use chrono::{DateTime, Utc};
-use params::{Param, int_in_range, js_trim, levels, param, truncate_utf16};
+use params::{Param, int_in_range, js_trim, param, truncate_utf16};
 use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 use sqlx::{
@@ -52,7 +52,6 @@ struct Content {
     title: String,
     author: Option<String>,
     description: Option<String>,
-    level: Option<i32>,
     content_type: Option<String>,
     source_url: Option<String>,
     #[serde(serialize_with = "public_url")]
@@ -90,7 +89,6 @@ struct Hit {
     title: String,
     author: Option<String>,
     description: Option<String>,
-    level: Option<i32>,
     content_type: Option<String>,
     #[serde(serialize_with = "public_url")]
     cover_url: Option<String>,
@@ -215,7 +213,7 @@ async fn list(State(app): Shared, RawQuery(query): RawQuery) -> Reply {
             .await?;
             let rows: Vec<Content> = sqlx::query_as(
                 "SELECT c.* FROM contents c JOIN sub_fields s ON c.sub_field_id = s.id WHERE s.field_id = $1 \
-                 ORDER BY c.level, c.id LIMIT $2 OFFSET $3",
+                 ORDER BY c.id LIMIT $2 OFFSET $3",
             )
             .bind(field_id)
             .bind(limit)
@@ -228,7 +226,7 @@ async fn list(State(app): Shared, RawQuery(query): RawQuery) -> Reply {
                 .fetch_one(&app.db)
                 .await?;
             let rows: Vec<Content> =
-                sqlx::query_as("SELECT * FROM contents ORDER BY level, id LIMIT $1 OFFSET $2")
+                sqlx::query_as("SELECT * FROM contents ORDER BY id LIMIT $1 OFFSET $2")
                     .bind(limit)
                     .bind(offset)
                     .fetch_all(&app.db)
@@ -244,17 +242,12 @@ async fn list(State(app): Shared, RawQuery(query): RawQuery) -> Reply {
     )
 }
 
-/// GET /api/contents/search?q=&level=&limit=
+/// GET /api/contents/search?q=&limit=
 async fn keyword_search(State(app): Shared, RawQuery(query): RawQuery) -> Reply {
     let query = query.unwrap_or_default();
     let q = match param(&query, "q") {
         Param::Text(q) if !q.is_empty() => q,
         _ => return Err(bad_request("Parameter q diperlukan")),
-    };
-    let levels = match param(&query, "level") {
-        Param::Missing => Vec::new(),
-        Param::Text(raw) => levels(&raw),
-        Param::Other => return Err(bad_request("level tidak valid")),
     };
     let term = truncate_utf16(js_trim(&q), 100);
     if term.is_empty() {
@@ -266,10 +259,9 @@ async fn keyword_search(State(app): Shared, RawQuery(query): RawQuery) -> Reply 
 
     let rows: Vec<Content> = sqlx::query_as(
         "SELECT * FROM contents WHERE (title ILIKE $1 OR author ILIKE $1 OR tags ILIKE $1) \
-         AND (cardinality($2::int4[]) = 0 OR level = ANY($2)) ORDER BY level, id LIMIT $3",
+         ORDER BY id LIMIT $2",
     )
     .bind(format!("%{term}%"))
-    .bind(levels)
     .bind(limit)
     .fetch_all(&app.db)
     .await
@@ -342,7 +334,7 @@ impl App {
             return Ok(catalog.clone());
         }
         let mut hits: Vec<Hit> = sqlx::query_as(
-            "SELECT c.id, c.title, c.author, c.description, c.level, c.content_type, c.cover_url, c.file_url, \
+            "SELECT c.id, c.title, c.author, c.description, c.content_type, c.cover_url, c.file_url, \
              c.source_url, s.name AS sub_field_name, f.name AS field_name \
              FROM contents c LEFT JOIN sub_fields s ON c.sub_field_id = s.id LEFT JOIN fields f ON s.field_id = f.id \
              ORDER BY c.id",

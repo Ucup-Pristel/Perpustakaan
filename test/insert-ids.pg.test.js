@@ -99,7 +99,7 @@ test('pg: POST /api/subfields returns generated numeric id', async () => {
 });
 
 test('pg: POST /api/contents returns generated numeric id', async () => {
-  await expectCreated(await postJson('/api/contents', { title: 'C', level: 1 }), 'Konten berhasil ditambahkan');
+  await expectCreated(await postJson('/api/contents', { title: 'C' }), 'Konten berhasil ditambahkan');
 });
 
 test('pg: POST /api/admin/upload returns generated numeric id and R2 urls', async () => {

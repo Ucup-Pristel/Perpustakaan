@@ -112,7 +112,7 @@ app.get('/api/search', async (req, res) => {
       // cover_url/file_url/source_url ikut diambil: tanpa cover_url kartu hasil
       // pencarian tidak pernah menampilkan sampul, dan tanpa file_url frontend
       // tidak bisa tahu konten mana yang benar-benar bisa dibuka di reader.
-      .select('content.id', 'content.title', 'content.author', 'content.description', 'content.level', 'content.content_type', 'content.cover_url', 'content.file_url', 'content.source_url', 'subfield.name as sub_field_name', 'field.name as field_name');
+      .select('content.id', 'content.title', 'content.author', 'content.description', 'content.content_type', 'content.cover_url', 'content.file_url', 'content.source_url', 'subfield.name as sub_field_name', 'field.name as field_name');
 
     // Pakai helper bersama (helpers/contentUrls.js) supaya aturan prefix R2
     // sama dengan /api/contents dan /api/subfields — versi lokal di sini
@@ -245,8 +245,8 @@ app.use('/api/contents', contentsRouter);
 // POST /api/contents — protected
 app.post('/api/contents', auth, isAdmin, async (req, res) => {
   try {
-    const { sub_field_id, title, author, description, level, content_type, source_url, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at } = req.body;
-    const [{ id }] = await db('contents').insert({ sub_field_id, title, author, description, level, content_type, source_url, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at }).returning('id');
+    const { sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at } = req.body;
+    const [{ id }] = await db('contents').insert({ sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at }).returning('id');
     res.status(201).json({ status: 'success', message: 'Konten berhasil ditambahkan', data: { id } });
   } catch (err) {
     console.error(err);
@@ -257,8 +257,8 @@ app.post('/api/contents', auth, isAdmin, async (req, res) => {
 // PUT /api/contents/:id — protected
 app.put('/api/contents/:id', auth, isAdmin, async (req, res) => {
   try {
-    const { sub_field_id, title, author, description, level, content_type, source_url, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, updated_at } = req.body;
-    const count = await db('contents').where('id', req.params.id).update({ sub_field_id, title, author, description, level, content_type, source_url, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, updated_at });
+    const { sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, updated_at } = req.body;
+    const count = await db('contents').where('id', req.params.id).update({ sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, updated_at });
     if (!count) return res.status(404).json({ status: 'error', message: 'Konten tidak ditemukan' });
     res.json({ status: 'success', message: 'Konten berhasil diperbarui' });
   } catch (err) {

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, matchPath } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { UserLibraryProvider } from './context/UserLibraryContext'
 import Navbar from './components/Navbar'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -70,7 +71,8 @@ function NotFound() {
 
 // Landing (route "/") punya navigasi sendiri; halaman aplikasi memakai Navbar aplikasi.
 // Memakai matchPath, bukan cek pathname mentah, supaya `/library` tidak ikut.
-const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/read/:contentId', '/field/:fieldId', '/dashboard', '/admin']
+// Reader (/read/:contentId) tampil tanpa Navbar: toolbar-nya sendiri, bisa disembunyikan.
+const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/field/:fieldId', '/dashboard', '/admin']
 
 function AppShell() {
   const { pathname } = useLocation()
@@ -106,7 +108,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppShell />
+        <UserLibraryProvider>
+          <AppShell />
+        </UserLibraryProvider>
       </AuthProvider>
     </BrowserRouter>
   )

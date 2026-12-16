@@ -28,7 +28,14 @@ const EXPECTED = {
   notes_user_idx: { table: 'notes', columns: ['user_id'] },
   reading_progress_user_idx: { table: 'reading_progress', columns: ['user_id'] },
 };
-const NAMES = Object.keys(EXPECTED);
+// Setelah migration terbaru: contents.level dan index-nya sudah dihapus
+// (20261216000001), diganti index sub_field_id saja.
+const LATEST = {
+  contents_sub_field_idx: { table: 'contents', columns: ['sub_field_id'] },
+  notes_user_idx: EXPECTED.notes_user_idx,
+  reading_progress_user_idx: EXPECTED.reading_progress_user_idx,
+};
+const NAMES = [...new Set([...Object.keys(EXPECTED), ...Object.keys(LATEST)])];
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ucup-baseline-idx-'));
 const dbFile = path.join(temp, 'baseline-idx.db');
@@ -61,6 +68,7 @@ const pgRecorder = () => {
     fn: compiler.fn,
     schema: {
       hasTable: async () => true,
+      hasColumn: async () => true,
       createTable: async () => { throw new Error('createTable tidak boleh dipanggil'); },
     },
     raw: async (q, bindings) => { sql.push(compiler.raw(q, bindings).toQuery()); return { rows: [] }; },
@@ -73,20 +81,20 @@ test.after(async () => {
   fs.rmSync(temp, { recursive: true, force: true });
 });
 
-test('sqlite: migrate:latest creates the three baseline indexes on the right columns', async () => {
-  assert.deepEqual(await sqliteIndexes(), EXPECTED);
+test('sqlite: migrate:latest leaves the catalog indexes on the right columns', async () => {
+  assert.deepEqual(await sqliteIndexes(), LATEST);
 });
 
 test('sqlite: re-running baseline up() is idempotent and preserves data/constraints', async () => {
   await db('users').insert({ id: 1, email: 'idx@test.local', password_hash: 'x', full_name: 'Idx' });
-  await db('contents').insert({ id: 1, title: 'Idx', level: 1 });
+  await db('contents').insert({ id: 1, title: 'Idx' });
   await db('notes').insert({ user_id: 1, content_id: 1, page_number: 1, note_text: 'n' });
   await db('reading_progress').insert({ user_id: 1, content_id: 1, last_page: 3 });
 
   await baseline.up(db);
   await baseline.up(db);
 
-  assert.deepEqual(await sqliteIndexes(), EXPECTED);
+  assert.deepEqual(await sqliteIndexes(), LATEST);
   assert.equal((await db('notes')).length, 1);
   assert.equal((await db('reading_progress').first()).last_page, 3);
   // Unique constraint bawaan tetap ada (tidak ikut ter-drop/rebuild).
@@ -96,13 +104,13 @@ test('sqlite: re-running baseline up() is idempotent and preserves data/constrai
 
 test('sqlite: down() drops only the indexes, keeps tables and rows; up() restores them', async () => {
   await baseline.down(db);
-  assert.deepEqual(await sqliteIndexes(), {});
+  assert.deepEqual(await sqliteIndexes(), { contents_sub_field_idx: LATEST.contents_sub_field_idx });
   for (const t of ['contents', 'notes', 'reading_progress']) assert.ok(await db.schema.hasTable(t), t);
   assert.equal((await db('notes')).length, 1);
 
   await baseline.down(db); // idempoten
   await baseline.up(db);
-  assert.deepEqual(await sqliteIndexes(), EXPECTED);
+  assert.deepEqual(await sqliteIndexes(), LATEST);
 });
 
 test('pg: up() issues idempotent, double-quoted CREATE INDEX for all three indexes', async () => {

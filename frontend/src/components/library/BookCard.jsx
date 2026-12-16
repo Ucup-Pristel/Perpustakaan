@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, ExternalLink } from 'lucide-react'
+import { BookOpen, ExternalLink, Heart } from 'lucide-react'
+import { useUserLibrary } from '../../context/UserLibraryContext'
 
 function isUsableImage(url) {
   return typeof url === 'string' && url.trim().length > 0
@@ -18,7 +19,34 @@ function CoverFallback({ title, author }) {
   )
 }
 
+// Tombol favorit di atas sampul. Saudara (bukan anak) dari tautan kartu:
+// tombol di dalam <a> bukan HTML yang valid.
+function FavoriteButton({ content, title }) {
+  const library = useUserLibrary()
+  const [busy, setBusy] = useState(false)
+  if (!library.enabled || content.preview) return null
+  const favorite = library.isFavorite(content.id)
+  const toggle = async () => {
+    setBusy(true)
+    try { await library.setFavorite(content, !favorite) } catch { /* status dikembalikan oleh context */ } finally { setBusy(false) }
+  }
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={busy}
+      aria-pressed={favorite}
+      aria-label={favorite ? `Hapus ${title} dari favorit` : `Tambah ${title} ke favorit`}
+      title={favorite ? 'Hapus dari favorit' : 'Tambah ke favorit'}
+      className={`absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-ivory/90 text-charcoal shadow transition-opacity hover:text-clay focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-clay ${favorite ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100'}`}
+    >
+      <Heart className={`h-3.5 w-3.5 ${favorite ? 'fill-current text-clay' : ''}`} aria-hidden="true" />
+    </button>
+  )
+}
+
 export default function BookCard({ content, priority = false }) {
+  const { lastPage } = useUserLibrary()
   const cover = isUsableImage(content.cover_url) ? content.cover_url : null
   const [failedCover, setFailedCover] = useState(null)
   const title = content.title || 'Judul tidak tersedia'
@@ -28,6 +56,7 @@ export default function BookCard({ content, priority = false }) {
   const readable = content.content_type === 'pdf' && Boolean(content.file_url)
   const external = !readable && Boolean(content.source_url)
   const unavailable = !content.preview && !readable && !external
+  const resumePage = readable ? lastPage(content.id) : 0
 
   const card = (
     <>
@@ -46,7 +75,7 @@ export default function BookCard({ content, priority = false }) {
           <CoverFallback title={title} author={author} />
         )}
         {external && (
-          <span className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-charcoal/80 text-ivory">
+          <span className="absolute bottom-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-charcoal/80 text-ivory">
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </span>
         )}
@@ -58,6 +87,9 @@ export default function BookCard({ content, priority = false }) {
             {author || (content.preview ? 'Pratinjau pengembangan' : 'Belum tersedia')}
           </p>
         )}
+        {resumePage > 0 && (
+          <p className="mt-1 text-[10px] font-semibold text-clay-deep" data-resume-page={resumePage}>Lanjutkan dari hal. {resumePage}</p>
+        )}
       </div>
     </>
   )
@@ -65,13 +97,22 @@ export default function BookCard({ content, priority = false }) {
   const base = 'group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay'
   const cardProps = { 'data-book-card': content.id }
 
+  return (
+    <div className="group/card relative">
+      <FavoriteButton content={content} title={title} />
+      <CardLink content={content} title={title} author={author} base={base} cardProps={cardProps} readable={readable} external={external} resumePage={resumePage}>{card}</CardLink>
+    </div>
+  )
+}
+
+function CardLink({ content, title, author, base, cardProps, readable, external, resumePage, children: card }) {
   if (content.preview) {
     return <div {...cardProps} className={`${base} cursor-default`} aria-label={`${title} (pratinjau pengembangan)`}>{card}</div>
   }
 
   if (readable) {
     return (
-      <Link {...cardProps} to={`/read/${content.id}`} aria-label={`Baca ${title}${author ? ` oleh ${author}` : ''}`} className={base}>
+      <Link {...cardProps} to={`/read/${content.id}`} aria-label={`${resumePage ? `Lanjutkan ${title} dari halaman ${resumePage}` : `Baca ${title}`}${author ? ` oleh ${author}` : ''}`} className={base}>
         {card}
       </Link>
     )

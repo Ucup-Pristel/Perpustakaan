@@ -7,7 +7,7 @@ import {
   Compass,
   FileText,
   GraduationCap,
-  Layers,
+  Heart,
   ListChecks,
   LogIn,
   Sparkles,
@@ -33,9 +33,9 @@ const FEATURES = [
     body: 'Koleksi dikelompokkan per bidang dan sub-bidang, jadi bacaan yang relevan mudah ditemukan.',
   },
   {
-    icon: Layers,
-    title: 'Gradasi tingkat Level 1–4',
-    body: 'Dari eksplorasi ringan hingga pra-kuliah, setiap jalur punya alur baca yang jelas.',
+    icon: Heart,
+    title: 'Buku favorit',
+    body: 'Tandai buku yang ingin dibaca lagi dan temukan semuanya di dashboard.',
   },
   {
     icon: TrendingUp,
@@ -52,13 +52,6 @@ const FEATURES = [
     title: 'Pencarian materi',
     body: 'Cari berdasarkan judul, penulis, dan kata sinonim yang relevan di seluruh koleksi.',
   },
-]
-
-const LEVELS = [
-  { level: 1, name: 'Eksplorasi', body: 'Fiksi ilmiah, novel sejarah, dan sains populer untuk memicu rasa ingin tahu.' },
-  { level: 2, name: 'Pengantar', body: 'Buku teks non-fiksi dan ensiklopedia yang membangun fondasi pemahaman.' },
-  { level: 3, name: 'Pendalaman', body: 'Review paper dan buku akademis menengah untuk memperdalam bidang.' },
-  { level: 4, name: 'Pra-Kuliah', body: 'Jurnal, paper konferensi, dan skripsi terbuka sebagai gambaran perkuliahan.' },
 ]
 
 /**
@@ -248,18 +241,6 @@ function LibraryShowcase({ contents, loading }) {
           })}
         </div>
 
-        <div className="mt-12 rounded-2xl border border-sand bg-cream/40 p-6 sm:p-8">
-          <h3 className="font-serif text-xl text-charcoal">Gradasi tingkat kesulitan</h3>
-          <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {LEVELS.map(({ level, name, body }) => (
-              <li key={level} className="rounded-xl border border-sand bg-ivory p-4">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-clay-deep">Level {level}</span>
-                <p className="mt-1 font-serif text-lg text-charcoal">{name}</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">{body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
       </div>
     </section>
   )

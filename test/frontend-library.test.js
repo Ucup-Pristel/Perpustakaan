@@ -52,7 +52,6 @@ test('Library shelves: real data, carousel, filters, responsive and failure stat
         field_id: field.id,
         title: `${field.name} ${index + 1}`,
         author: `Penulis ${index + 1}`,
-        level: (index % 4) + 1,
         content_type: type,
         file_url: type === 'pdf' ? `/files/${id}.pdf` : null,
         source_url: type === 'ebook' && id !== 3 ? `https://example.test/source/${id}` : null,
@@ -116,6 +115,15 @@ test('Library shelves: real data, carousel, filters, responsive and failure stat
             if (detail) {
               const item = contents.find(row => row.id === Number(detail[1]));
               if (item) return json(res, 200, { status: 'success', data: item, meta: {} });
+            }
+            // Signed-in user: progress newest first (7 books) and one favorite.
+            if (url.pathname === '/api/activity/reading-progress') {
+              const rows = contents.filter(item => item.content_type === 'pdf' && item.file_url).slice(0, 7)
+                .map((item, index) => ({ ...item, last_page: index + 3 }));
+              return json(res, 200, { status: 'success', data: rows });
+            }
+            if (url.pathname === '/api/activity/favorites') {
+              return json(res, 200, { status: 'success', data: contents.slice(1, 2) });
             }
             if (url.pathname === '/api/search') {
               const q = url.searchParams.get('q') || '';
@@ -358,6 +366,29 @@ test('Library shelves: real data, carousel, filters, responsive and failure stat
     assert.equal((await sample()).shelves.length, 0);
     assert.equal(await clickPill('Semua'), true);
     await until(() => evaluate('document.querySelectorAll("[data-shelf]").length > 2'), 'all shelves restored');
+  });
+
+  await t.test('signed-in readers see at most 5 recent books with a resume label; guests see none', async () => {
+    state.offline = false; state.empty = false; state.failFields = false; state.failNewest = false; state.failCategoryIds.clear();
+    await viewport(1440, 900);
+    await navigate();
+    assert.equal(await evaluate('!!document.querySelector(\'[data-shelf="Baru saja dibaca"]\')'), false, 'guests have no recent row');
+    await evaluate(`localStorage.setItem('token', 'e30.' + btoa(JSON.stringify({ exp: 4102444800 })) + '.fixture'); localStorage.setItem('user', JSON.stringify({ id: 1, role: 'member' })); true`);
+    try {
+      await navigate();
+      await until(() => evaluate('!!document.querySelector(\'[data-shelf="Baru saja dibaca"]\')'), 'recent row');
+      const recent = await evaluate(`(() => {
+        const shelves = [...document.querySelectorAll('[data-shelf]')].map(shelf => shelf.dataset.shelf);
+        const cards = [...document.querySelectorAll('[data-shelf="Baru saja dibaca"] [data-book-card]')];
+        return { first: shelves[0], count: cards.length, label: cards[0].textContent, page: cards[0].querySelector('[data-resume-page]')?.dataset.resumePage };
+      })()`);
+      assert.equal(recent.first, 'Baru saja dibaca');
+      assert.equal(recent.count, 5);
+      assert.match(recent.label, /Lanjutkan dari hal\. 3/);
+      assert.equal(recent.page, '3');
+    } finally {
+      await evaluate(`localStorage.removeItem('token'); localStorage.removeItem('user'); true`);
+    }
   });
 
   await t.test('field links stay in the library and old career links redirect', async () => {

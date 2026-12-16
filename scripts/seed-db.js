@@ -37,14 +37,14 @@ const SUBFIELDS = [
 ];
 
 const CONTENTS = [
-  { sub: 'marketing',            title: 'Dasar Pemasaran Digital',             author: 'Philip Kotler',    level: 1, type: 'pdf',   lang: 'id', tags: '["marketing","digital","pemula"]',       desc: 'Pengantar konsep pemasaran di era digital untuk pemula', file_url: 'https://pub-7685e8ab88834373877bac51cfafd174.r2.dev/Computer%20Engineering/Buku%20Kurikulum%202024%20Prodi%20S1%20TK%20final_V2.4.pdf' },
-  { sub: 'marketing',            title: 'Strategi SEO Terkini',                author: 'Neil Patel',       level: 2, type: 'ebook', lang: 'id', tags: '["seo","digital","marketing"]',           desc: 'Teknik optimasi mesin pencari untuk bisnis online' },
-  { sub: 'software-engineering', title: 'Pengantar Pemrograman dengan Python', author: 'Tim Peters',       level: 1, type: 'pdf',   lang: 'id', tags: '["python","programming","pemula"]',         desc: 'Belajar Python dari nol: variabel, fungsi, dan OOP' },
-  { sub: 'software-engineering', title: 'Clean Code',                          author: 'Robert C. Martin', level: 3, type: 'ebook', lang: 'en', tags: '["clean-code","software","best-practice"]',  desc: 'Panduan menulis kode yang bersih dan mudah dipelihara' },
-  { sub: 'data-science',         title: 'Statistika untuk Data Science',       author: 'Hadley Wickham',   level: 2, type: 'pdf',   lang: 'id', tags: '["statistika","data","analisis"]',           desc: 'Konsep statistika dasar yang wajib dikuasai data scientist' },
-  { sub: 'general-medicine',     title: 'Anatomi Tubuh Manusia',               author: 'Frank Netter',     level: 2, type: 'ebook', lang: 'id', tags: '["anatomi","kedokteran","ilmu-dasar"]',      desc: 'Atlas anatomi tubuh manusia lengkap dengan ilustrasi' },
-  { sub: 'early-childhood',      title: 'Metode Montessori',                   author: 'Maria Montessori', level: 1, type: 'pdf',   lang: 'id', tags: '["montessori","paud","anak"]',               desc: 'Pendekatan pendidikan berbasis kebebasan dan eksplorasi' },
-  { sub: 'graphic-design',       title: 'Prinsip Desain Grafis',               author: 'Robin Williams',   level: 1, type: 'ebook', lang: 'id', tags: '["desain","tipografi","visual"]',             desc: 'Empat prinsip dasar desain: kontras, repetisi, alignment, kedekatan' },
+  { sub: 'marketing',            title: 'Dasar Pemasaran Digital',             author: 'Philip Kotler',    type: 'pdf',   lang: 'id', tags: '["marketing","digital","pemula"]',       desc: 'Pengantar konsep pemasaran di era digital untuk pemula', file_url: 'https://pub-7685e8ab88834373877bac51cfafd174.r2.dev/Computer%20Engineering/Buku%20Kurikulum%202024%20Prodi%20S1%20TK%20final_V2.4.pdf' },
+  { sub: 'marketing',            title: 'Strategi SEO Terkini',                author: 'Neil Patel',       type: 'ebook', lang: 'id', tags: '["seo","digital","marketing"]',           desc: 'Teknik optimasi mesin pencari untuk bisnis online' },
+  { sub: 'software-engineering', title: 'Pengantar Pemrograman dengan Python', author: 'Tim Peters',       type: 'pdf',   lang: 'id', tags: '["python","programming","pemula"]',         desc: 'Belajar Python dari nol: variabel, fungsi, dan OOP' },
+  { sub: 'software-engineering', title: 'Clean Code',                          author: 'Robert C. Martin', type: 'ebook', lang: 'en', tags: '["clean-code","software","best-practice"]',  desc: 'Panduan menulis kode yang bersih dan mudah dipelihara' },
+  { sub: 'data-science',         title: 'Statistika untuk Data Science',       author: 'Hadley Wickham',   type: 'pdf',   lang: 'id', tags: '["statistika","data","analisis"]',           desc: 'Konsep statistika dasar yang wajib dikuasai data scientist' },
+  { sub: 'general-medicine',     title: 'Anatomi Tubuh Manusia',               author: 'Frank Netter',     type: 'ebook', lang: 'id', tags: '["anatomi","kedokteran","ilmu-dasar"]',      desc: 'Atlas anatomi tubuh manusia lengkap dengan ilustrasi' },
+  { sub: 'early-childhood',      title: 'Metode Montessori',                   author: 'Maria Montessori', type: 'pdf',   lang: 'id', tags: '["montessori","paud","anak"]',               desc: 'Pendekatan pendidikan berbasis kebebasan dan eksplorasi' },
+  { sub: 'graphic-design',       title: 'Prinsip Desain Grafis',               author: 'Robin Williams',   type: 'ebook', lang: 'id', tags: '["desain","tipografi","visual"]',             desc: 'Empat prinsip dasar desain: kontras, repetisi, alignment, kedekatan' },
 ];
 
 /** Tolak DB yang katalognya sudah berisi. PostgreSQL mengembalikan COUNT sebagai string. */
@@ -74,7 +74,7 @@ async function seedSample(db) {
   for (const c of CONTENTS) {
     await db('contents').insert({
       sub_field_id: subIds[c.sub], title: c.title, author: c.author, description: c.desc,
-      level: c.level, content_type: c.type, file_url: c.file_url || null, language: c.lang,
+      content_type: c.type, file_url: c.file_url || null, language: c.lang,
       tags: c.tags, is_featured: false, read_count: 0,
     });
   }

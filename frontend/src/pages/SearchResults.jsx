@@ -27,7 +27,6 @@ function BookCard({ item }) {
         <div className="flex flex-wrap gap-1 mt-auto pt-2">
           {item.sub_field_name && <span className="text-xs bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full">{item.sub_field_name}</span>}
           {item.content_type  && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full uppercase">{item.content_type}</span>}
-          {item.level != null && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">Level {item.level}</span>}
         </div>
       </div>
     </>

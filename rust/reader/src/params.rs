@@ -84,22 +84,6 @@ pub fn int_in_range(param: &Param, min: i64, max: i64) -> Result<Option<i64>, ()
     }
 }
 
-/// `level.split(',').map(Number)`, keeping the integers 1 to 4.
-pub fn levels(raw: &str) -> Vec<i32> {
-    raw.split(',')
-        .filter_map(|part| {
-            let part = js_trim(part);
-            let n = match part.get(..2) {
-                Some("0x" | "0X") => i64::from_str_radix(&part[2..], 16).ok()? as f64,
-                Some("0o" | "0O") => i64::from_str_radix(&part[2..], 8).ok()? as f64,
-                Some("0b" | "0B") => i64::from_str_radix(&part[2..], 2).ok()? as f64,
-                _ => part.parse::<f64>().ok()?,
-            };
-            [1.0, 2.0, 3.0, 4.0].contains(&n).then_some(n as i32)
-        })
-        .collect()
-}
-
 /// `s.slice(0, max)` in UTF-16 units, never cutting a character in half.
 pub fn truncate_utf16(s: &str, max: usize) -> &str {
     let mut units = 0;
@@ -148,11 +132,6 @@ mod tests {
             assert_eq!(int_in_range(&text(bad), 1, 100), Err(()), "{bad}");
         }
         assert_eq!(int_in_range(&Param::Other, 1, 100), Err(()));
-    }
-
-    #[test]
-    fn levels_follow_js_number() {
-        assert_eq!(levels("1, 2,9,x,3.5,,0x4,1e0"), [1, 2, 4, 1]);
     }
 
     #[test]

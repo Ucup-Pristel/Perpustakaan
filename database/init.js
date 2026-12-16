@@ -119,14 +119,14 @@ async function main() {
     const mkId = (await get("SELECT id FROM sub_fields WHERE slug='marketing'")).id;
 
     const CONTENTS = [
-      [seId, 'Pengantar Python',         'Tim Peters',   1, 'pdf',   'id', '["python","pemula"]',          'Belajar Python dari nol'],
-      [seId, 'Clean Code',              'R.C. Martin',  3, 'ebook', 'en', '["clean-code"]',               'Menulis kode yang bersih'],
-      [dsId, 'Statistika Dasar',        'H. Wickham',   2, 'pdf',   'id', '["statistika","data"]',        'Statistika untuk data scientist'],
-      [mkId, 'Dasar Pemasaran Digital', 'P. Kotler',    1, 'pdf',   'id', '["marketing","digital"]',      'Pengantar digital marketing'],
+      [seId, 'Pengantar Python',         'Tim Peters', 'pdf',   'id', '["python","pemula"]',          'Belajar Python dari nol'],
+      [seId, 'Clean Code',              'R.C. Martin', 'ebook', 'en', '["clean-code"]',               'Menulis kode yang bersih'],
+      [dsId, 'Statistika Dasar',        'H. Wickham', 'pdf',   'id', '["statistika","data"]',        'Statistika untuk data scientist'],
+      [mkId, 'Dasar Pemasaran Digital', 'P. Kotler', 'pdf',   'id', '["marketing","digital"]',      'Pengantar digital marketing'],
     ];
-    for (const [sid, title, author, level, type, lang, tags, desc] of CONTENTS) {
-      await run('INSERT INTO contents (sub_field_id,title,author,description,level,content_type,tags,language,is_featured,read_count) VALUES (?,?,?,?,?,?,?,?,0,0)',
-        [sid, title, author, desc, level, type, tags, lang]);
+    for (const [sid, title, author, type, lang, tags, desc] of CONTENTS) {
+      await run('INSERT INTO contents (sub_field_id,title,author,description,content_type,tags,language,is_featured,read_count) VALUES (?,?,?,?,?,?,?,0,0)',
+        [sid, title, author, desc, type, tags, lang]);
       console.log(`  [insert] content: ${title}`);
     }
   }

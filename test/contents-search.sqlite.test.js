@@ -3,7 +3,7 @@
  *
  * Pasangan dari contents-search.pg.test.js. SQLite LIKE sudah case-insensitive
  * untuk ASCII; setelah pindah ke whereILike/orWhereILike (yang di SQLite tetap
- * dikompilasi menjadi LIKE) hasil pencarian, filter level, limit dan bentuk
+ * dikompilasi menjadi LIKE) hasil pencarian, limit dan bentuk
  * response harus tetap sama.
  */
 'use strict';
@@ -39,11 +39,11 @@ const ids = (body) => body.data.map((c) => c.id);
 
 test.before(async () => {
   await db('contents').insert([
-    { id: 1, title: 'Digital Marketing Dasar', author: 'Budi', tags: '["bisnis"]', level: 1 },
-    { id: 2, title: 'Akuntansi', author: 'Marketa Novak', tags: '["keuangan"]', level: 2 },
-    { id: 3, title: 'Strategi Brand', author: 'Sari', tags: '["MARKETING","brand"]', level: 3 },
-    { id: 4, title: 'Pemrograman Web', author: 'Andi', tags: '["coding"]', level: 1, file_url: '/pdfs/web.pdf' },
-    { id: 5, title: 'Marketing Lanjut', author: 'Dewi', tags: null, level: 4 },
+    { id: 1, title: 'Digital Marketing Dasar', author: 'Budi', tags: '["bisnis"]' },
+    { id: 2, title: 'Akuntansi', author: 'Marketa Novak', tags: '["keuangan"]' },
+    { id: 3, title: 'Strategi Brand', author: 'Sari', tags: '["MARKETING","brand"]' },
+    { id: 4, title: 'Pemrograman Web', author: 'Andi', tags: '["coding"]', file_url: '/pdfs/web.pdf' },
+    { id: 5, title: 'Marketing Lanjut', author: 'Dewi', tags: null },
   ]);
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -60,7 +60,7 @@ test('sqlite: mixed-case term matches title, author and tags case-insensitively'
     const { status, body } = await search(`q=${q}`);
     assert.equal(status, 200, q);
     assert.equal(body.status, 'success');
-    // title (1, 5), author "Marketa" tidak cocok "marketing", tags (3); urut level, id.
+    // title (1, 5), author "Marketa" tidak cocok "marketing", tags (3); urut id.
     assert.deepEqual(ids(body), [1, 3, 5], q);
     assert.deepEqual(body.meta, { total: 3 });
   }
@@ -68,9 +68,8 @@ test('sqlite: mixed-case term matches title, author and tags case-insensitively'
   assert.deepEqual(ids((await search('q=Brand')).body), [3], 'title + tags, tanpa duplikat');
 });
 
-test('sqlite: level filter and limit still apply on top of the search', async () => {
-  assert.deepEqual(ids((await search('q=Marketing&level=1,4')).body), [1, 5]);
-  assert.deepEqual(ids((await search('q=marketing&level=3')).body), [3]);
+test('sqlite: limit still applies on top of the search; level is ignored', async () => {
+  assert.deepEqual(ids((await search('q=Marketing&level=3')).body), [1, 3, 5]);
   assert.deepEqual(ids((await search('q=marketing&limit=1')).body), [1]);
   const none = await search('q=tidak-ada-sama-sekali');
   assert.equal(none.status, 200);

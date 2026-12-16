@@ -137,7 +137,7 @@ export default function Navbar() {
                 className="w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay"
               >
                 <span className="block text-sm font-semibold text-charcoal">{item.title}</span>
-                <span className="block text-xs text-muted">{item.author || 'Materi Edulib'} · Level {item.level || '-'}</span>
+                <span className="block text-xs text-muted">{item.author || 'Materi Edulib'}</span>
               </button>
             ))}
           </div>

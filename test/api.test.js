@@ -62,12 +62,12 @@ test.before(async () => {
 
   // file_url RELATIF -> harus di-prefix R2_PUBLIC_URL
   await db('contents').insert({
-    id: 1, sub_field_id: 1, title: 'Relatif', level: 1,
+    id: 1, sub_field_id: 1, title: 'Relatif',
     content_type: 'pdf', file_url: '/pdfs/relatif.pdf', language: 'id',
   });
   // file_url ABSOLUT -> TIDAK boleh di-prefix lagi (regresi dobel prefix)
   await db('contents').insert({
-    id: 2, sub_field_id: 1, title: 'Absolut', level: 2,
+    id: 2, sub_field_id: 1, title: 'Absolut',
     content_type: 'pdf', file_url: 'https://cdn.test.local/pdfs/absolut.pdf', language: 'id',
   });
 });
@@ -196,7 +196,7 @@ test('upload menolak non-PDF di field pdf dan metadata invalid', async () => {
   assert.equal((await post(f2)).status, 400);
 
   // metadata invalid -> ditolak SEBELUM upload R2
-  for (const [k, v] of [['level', '9'], ['sub_field_id', '99999'], ['sub_field_id', 'abc'], ['language', 'xx']]) {
+  for (const [k, v] of [['sub_field_id', '99999'], ['sub_field_id', 'abc'], ['language', 'xx']]) {
     const f = new FormData();
     f.append('pdf', pdf, 'ok.pdf');
     f.append('title', 'X');

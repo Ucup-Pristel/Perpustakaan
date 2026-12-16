@@ -1,7 +1,7 @@
 /**
  * ucup-edu-lib :: Contents Routes (Public - Read)
  * GET /api/contents              → List semua konten (with pagination)
- * GET /api/contents/search       → Search (?q=...&level=...)   -- harus SEBELUM /:id
+ * GET /api/contents/search       → Search (?q=...&limit=...)   -- harus SEBELUM /:id
  * GET /api/contents/:id          → Detail konten
  */
 
@@ -58,7 +58,7 @@ router.get('/', async (req, res) => {
     };
 
     const [{ total }] = await base().clearSelect().clearOrder().countDistinct('contents.id as total');
-    const contents = await base().orderBy(['contents.level', 'contents.id']).limit(limit).offset(offset);
+    const contents = await base().orderBy('contents.id').limit(limit).offset(offset);
 
     res.json({
       status: 'success',
@@ -71,15 +71,12 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET /api/contents/search?q=marketing&level=2
+// GET /api/contents/search?q=marketing
 // PENTING: deklarasi SEBELUM /:id agar Express tidak salah parse "search" sebagai :id
 router.get('/search', async (req, res) => {
   try {
-    const { q, level } = req.query;
+    const { q } = req.query;
     if (typeof q !== 'string' || !q) return res.status(400).json({ status: 'error', message: 'Parameter q diperlukan' });
-    if (level !== undefined && typeof level !== 'string') {
-      return res.status(400).json({ status: 'error', message: 'level tidak valid' });
-    }
 
     // Query sangat panjang hanya membebani LIKE scan tanpa menambah relevansi.
     const term = String(q).trim().slice(0, 100);
@@ -92,19 +89,14 @@ router.get('/search', async (req, res) => {
 
     // whereILike: PostgreSQL -> ILIKE (LIKE di PG case-sensitive), SQLite -> LIKE
     // (sudah case-insensitive untuk ASCII). Term tetap dikirim sebagai binding.
-    let query = db('contents').where(function () {
+    const query = db('contents').where(function () {
       this.whereILike('title', `%${term}%`)
         .orWhereILike('author', `%${term}%`)
         .orWhereILike('tags', `%${term}%`);
     });
 
-    if (level) {
-      const levels = String(level).split(',').map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 4);
-      if (levels.length) query = query.whereIn('level', levels);
-    }
-
     // Tanpa limit, route ini mengembalikan seluruh baris yang cocok.
-    const results = await query.orderBy(['level', 'id']).limit(limit);
+    const results = await query.orderBy('id').limit(limit);
     res.json({ status: 'success', data: results.map(formatContent), meta: { total: results.length } });
   } catch (err) {
     console.error(err);

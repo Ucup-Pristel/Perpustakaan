@@ -9,6 +9,8 @@ exports.up = async function up(knex) {
     ['notes_user_idx', 'notes', ['user_id']],
     ['reading_progress_user_idx', 'reading_progress', ['user_id']],
   ]) {
+    // contents.level dihapus di 20261216000001.
+    if (!(await knex.schema.hasColumn(table, columns[columns.length - 1]))) continue;
     await knex.raw(`CREATE INDEX IF NOT EXISTS ?? ON ?? (${columns.map(() => '??').join(', ')})`,
       [name, table, ...columns]);
   }

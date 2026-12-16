@@ -26,6 +26,13 @@ const INDEXES = [
   { name: 'reading_progress_user_idx', table: 'reading_progress', columns: ['user_id'] },
 ];
 
+async function hasColumns(knex, table, columns) {
+  for (const column of columns) {
+    if (!(await knex.schema.hasColumn(table, column))) return false;
+  }
+  return true;
+}
+
 exports.up = async function up(knex) {
   if (!(await knex.schema.hasTable('users'))) {
     await knex.schema.createTable('users', (t) => {
@@ -144,6 +151,9 @@ exports.up = async function up(knex) {
   }
 
   for (const { name, table, columns } of INDEXES) {
+    // contents.level dihapus di 20261216000001; up() yang diulang pada DB
+    // terbaru tidak boleh gagal karena kolom itu.
+    if (!(await hasColumns(knex, table, columns))) continue;
     const cols = columns.map(() => '??').join(', ');
     await knex.raw(`CREATE INDEX IF NOT EXISTS ?? ON ?? (${cols})`, [name, table, ...columns]);
   }
