@@ -10,7 +10,7 @@ Preserve the existing stack:
 - Express 4
 - CommonJS
 - Knex.js
-- SQLite
+- PostgreSQL 17 (production, staging) and SQLite (local development, SQLite tests)
 - JWT
 - bcrypt
 - multer
@@ -18,6 +18,8 @@ Preserve the existing stack:
 - Fuse.js
 
 Do not introduce another backend framework or ORM without a concrete requirement.
+
+Planned exception (Roadmap phase 3 in the root AGENTS.md): a separate Rust service (Axum + SQLx) for heavy public read endpoints, routed by Nginx. It does not exist yet. Express remains the main API for auth, admin, upload and activity.
 
 ## API
 
@@ -33,15 +35,19 @@ Admin functionality must remain protected appropriately.
 
 ## Database
 
-SQLite is the current production database.
+PostgreSQL 17 is the production database. The client is chosen by `DB_CLIENT` (`pg` → PostgreSQL, otherwise SQLite) in backend/models/db.js and knexfile.js.
 
 Use Knex for database access.
+
+Queries must behave the same on PostgreSQL and SQLite. Watch for dialect differences such as case-sensitive LIKE in PostgreSQL (use `whereILike`), boolean columns, and returned insert ids. Matching `*.sqlite.test.js` / `*.pg.test.js` regression tests exist for these.
 
 Schema changes must use the project's migration system.
 
 Do not manually mutate the production schema as a substitute for a migration.
 
 Do not delete, reset, truncate, replace, or restore the production database without explicit authorization.
+
+In production, migrations run explicitly with scripts/migrate-prod.js inside the api container, never on startup. `/api/ready` stays 503 until recorded migrations match the release.
 
 Before changing schema behavior, inspect existing migrations and all affected queries.
 
@@ -88,9 +94,12 @@ Fix the underlying integration problem instead.
 
 ## Search
 
-Search uses Fuse.js plus the existing queryParser synonym system.
+There are two search endpoints:
 
-Do not replace it with SQL LIKE queries during unrelated work.
+- `GET /api/search` in backend/server.js: Fuse.js plus the queryParser synonym system. This is what the frontend (Navbar, SearchResults) calls.
+- `GET /api/contents/search` in backend/routes/contents.js: Knex `whereILike` on title/tags with optional level filter.
+
+Do not swap one approach for the other during unrelated work.
 
 Preserve current search behavior unless the requested task concerns search.
 
@@ -99,32 +108,31 @@ Preserve current search behavior unless the requested task concerns search.
 The backend production path is:
 
 Internet
-→ Nginx
-→ Express on 127.0.0.1:3000
-→ SQLite / Cloudflare R2
+→ edulib-prod-nginx (Docker, ports 80/443, TLS)
+→ edulib-prod-api (Express on port 3000, private Docker network)
+→ edulib-prod-postgres (PostgreSQL 17, private Docker network) / Cloudflare R2
 
-PM2 manages the Node process.
+Docker Compose (`restart: unless-stopped` + readiness health checks) manages the processes. There is no PM2.
 
 Nginx terminates HTTPS.
 
-Do not expose Node port 3000 directly to the public internet.
+Do not publish port 3000 or the PostgreSQL port to the host or the public internet.
 
 ## Deployment
 
-Backend CI/CD is:
+Backend CI (.github/workflows/deploy-backend.yml) on push/PR is a test gate only:
 
-push
-→ GitHub Actions tests
-→ SSH to VPS
-→ scripts/deploy.sh
-→ database backup
-→ git pull
-→ npm ci
-→ Knex migrations
-→ PM2 restart
-→ health check
+push / pull request
+→ frontend lint + build
+→ backend syntax check
+→ full test suite (with a PostgreSQL 17 service on 127.0.0.1:55432)
+→ npm audit
+→ Docker image build
+→ backup/restore rehearsal (test/portable-rehearsal.sh)
 
-Preserve this flow.
+There is no automatic production deploy. The Docker stack is updated manually following infra/README-portable.md: build the api image, take a verified backup with scripts/pg-portable.sh, run scripts/migrate-prod.js, restart, then check `/api/ready`.
+
+The SSH → scripts/deploy.sh → PM2 job in the same workflow is legacy and manual only. It is not the production path.
 
 Do not bypass tests, backups, migrations, or health checks simply to make deployment succeed.
 
@@ -142,6 +150,6 @@ When appropriate run:
 - affected tests
 - npm test
 
-Database changes require migration verification.
+Database changes require migration verification on SQLite and PostgreSQL. See "Running tests locally" in the root AGENTS.md for a throwaway PostgreSQL on port 55432.
 
-Production-related work should verify `/api/health` and inspect relevant logs after deployment.
+Production-related work should verify `/api/health` and `/api/ready` and inspect relevant logs after deployment.
