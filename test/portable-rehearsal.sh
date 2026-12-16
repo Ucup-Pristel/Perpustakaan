@@ -13,6 +13,11 @@ set -Eeuo pipefail
 umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Expected schema: every migration file applied, and the app tables it creates
+# (knex_migrations + knex_migrations_lock included). Raise APP_TABLES when a
+# migration adds a table.
+MIGRATIONS=$(find "$ROOT/database/migrations" -maxdepth 1 -name '*.js' | wc -l | tr -d ' ')
+APP_TABLES=13
 SRC=edulib-t11-src
 DST=edulib-t11-dst
 IMP=edulib-t11-imp   # first Docker VPS: one-time SQLite import path
@@ -137,9 +142,9 @@ dc "$SRC" run --rm --no-deps -e CONFIRM_PROD_DB=edulib api node scripts/migrate-
 grep 'pending: 0' "$WORK/out" > /dev/null || fail "migration incomplete"
 ok "migrate-prod latest applied"
 dc "$SRC" run --rm --no-deps api node scripts/migrate-prod.js status > "$WORK/out" || fail "migrate status"
-grep 'selesai: 6, pending: 0' "$WORK/out" > /dev/null || fail "migrate status: $(cat "$WORK/out")"
-[ "$(q "$SRC" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = 12 ] || fail "table ownership"
-ok "schema: 6 migrations, 12 tables owned by app role"
+grep "selesai: $MIGRATIONS, pending: 0" "$WORK/out" > /dev/null || fail "migrate status: $(cat "$WORK/out")"
+[ "$(q "$SRC" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = "$APP_TABLES" ] || fail "table ownership"
+ok "schema: $MIGRATIONS migrations, $APP_TABLES tables owned by app role"
 
 # ---------------- 4. Synthetic data on source (gaps: sequence ahead of max id) ----------------
 dc "$SRC" run --rm --no-deps -e ADMIN_EMAIL=admin@example.test -e ADMIN_NAME='Admin Sintetis' -e ADMIN_PASSWORD \
@@ -228,8 +233,8 @@ ok "duplicate restore refused (destination not empty)"
 # ---------------- 7. Integrity: rows, md5, ids, sequences, FKs ----------------
 pgp "$DST" report > "$WORK/dst.report" 2> /dev/null || fail "dst report"
 diff "$WORK/src.report" "$WORK/dst.report" || fail "dst != src (rows/md5/sequences/constraints)"
-ok "dst report identical to src: 12 tables rows+md5, $(grep -c '^seq|' "$WORK/dst.report") sequences, constraints"
-[ "$(q "$DST" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = 12 ] || fail "restored ownership"
+ok "dst report identical to src: $APP_TABLES tables rows+md5, $(grep -c '^seq|' "$WORK/dst.report") sequences, constraints"
+[ "$(q "$DST" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = "$APP_TABLES" ] || fail "restored ownership"
 grep -E '^constraints\|f\|' "$WORK/dst.report" | grep -E '^constraints\|f\|[1-9][0-9]*\|0$' > /dev/null || fail "no validated FKs"
 q "$DST" "BEGIN; INSERT INTO notes (user_id, content_id, page_number, note_text) VALUES (999999, 1, 1, 'x'); ROLLBACK;" > /dev/null 2>&1 \
   && fail "FK not enforced after restore"
