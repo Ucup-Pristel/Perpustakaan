@@ -173,7 +173,7 @@ services:
     # 2000 TLS readers plus the 32 MB read cache filled 128 MB in the load test.
     mem_limit: 256m
     tmpfs:
-      - /var/cache/nginx:rw,nosuid,size=64m
+      - /var/cache/nginx:rw,nosuid,size=128m
       - /var/run:rw,nosuid,size=8m
       - /tmp:rw,nosuid,size=8m
     ports:

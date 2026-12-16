@@ -292,10 +292,11 @@ B2="$(q "$DST" "SELECT id FROM contents WHERE title = 'Buku 2';")"
 [ "$(api '/api/contents/search?q=bUkU' | jget meta.total)" = 2 ] || fail "PostgreSQL case-insensitive search"
 ok "reads: /api/fields, /api/contents/$B1 from restored data"
 
-# Public read cache: second read is a HIT, one CORS answer for all origins,
+# Public read cache: repeated reads are a HIT, one CORS answer for all origins,
 # no per-client counters; errors, writes and private routes are not cached.
 hdr() { api "$@" -D - -o /dev/null | tr -d '\r' | tr 'A-Z' 'a-z'; }
-api '/api/contents?limit=7' > /dev/null
+# Stored from the second request on, so the third one is the first HIT.
+api '/api/contents?limit=7' > /dev/null; api '/api/contents?limit=7' > /dev/null
 H="$(hdr '/api/contents?limit=7' -H 'Origin: https://www.edulib.id')"
 grep -x 'x-cache-status: hit' <<< "$H" > /dev/null || fail "public read not cached: $H"
 grep -x 'cache-control: public, max-age=30, s-maxage=60' <<< "$H" > /dev/null || fail "public cache-control: $H"

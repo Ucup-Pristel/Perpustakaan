@@ -102,7 +102,10 @@ for run in express/uncached express/cached reader/uncached reader/cached; do
   stats="$(docker stats --no-stream --format '{{.Name}}: CPU {{.CPUPerc}}, memory {{.MemUsage}}' | grep "^$PROJECT" || true)"
   wait "$k6" || { tail -20 "$WORK/$mode.err" >&2; exit 1; }
   cat "$WORK/$mode.md"; printf '\nAt full load:\n\n%s\n\n' "$(sed 's/^/- /' <<< "$stats")"
-  dc logs --no-color nginx 2>&1 | grep -oE 'worker_connections are not enough|limiting requests' | sort | uniq -c || true
+  # Connections dropped by nginx itself would be blamed on the API: show why.
+  errors="$(dc logs --no-color --no-log-prefix --since 4m nginx 2>&1 | grep -E '\[(crit|alert|emerg|error)\]' \
+    | sed -E 's/^[^[]*//; s/[0-9]+#[0-9]+: \*?[0-9]*//; s/, client:.*//; s/"[^"]*"/"..."/g; s/[0-9]{3,}/N/g' | sort | uniq -c | sort -rn | head -5 || true)"
+  printf 'nginx errors:\n\n```\n%s\n```\n\n' "${errors:-none}"
   # Let the API drain before the next mode, so it does not inherit a backlog.
   dc restart api >/dev/null; dc up -d --wait --no-build api nginx >/dev/null
 done

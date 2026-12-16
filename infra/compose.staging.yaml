@@ -99,7 +99,7 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /var/cache/nginx:rw,nosuid,size=64m
+      - /var/cache/nginx:rw,nosuid,size=128m
       - /var/run:rw,nosuid,size=8m
       - /tmp:rw,nosuid,size=8m
     ports:
