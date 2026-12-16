@@ -1,81 +1,20 @@
 /**
  * backend/routes/admin.js
  * GET    /api/admin/contents    — daftar semua konten
- * POST   /api/admin/upload      — upload PDF + cover ke R2, insert SQLite
+ * POST   /api/admin/upload      — upload PDF + cover ke R2, insert ke contents
  * DELETE /api/admin/contents/:id
  */
 
 const express  = require('express');
-const multer   = require('multer');
-const fs       = require('fs');
-const path     = require('path');
 const auth     = require('../middleware/auth');
 const { isAdmin } = require('../middleware/auth');
 const db       = require('../models/db');
 const { uploadToR2, deleteFromR2 } = require('../utils/r2Uploader');
 const { uploadLimiter } = require('../middleware/rateLimiters');
+const { FIELD_MIMES, verifySignature, upload, coverUpload, cleanupTmp, uploadErrorHandler } = require('../helpers/uploads');
+const { isLicense } = require('../helpers/licenses');
 
 const router = express.Router();
-
-const TMP_DIR = path.resolve(__dirname, '../../tmp');
-fs.mkdirSync(TMP_DIR, { recursive: true });
-
-const diskFilename = (req, file, cb) => cb(null, `${Date.now()}-${Math.random().toString(16).slice(2)}${path.extname(file.originalname)}`);
-
-// Mimetype per FIELD, bukan satu daftar gabungan. Sebelumnya filter yang sama
-// dipakai untuk 'pdf' dan 'cover', jadi JPEG bisa dikirim sebagai field 'pdf'
-// dan tersimpan dengan content_type 'pdf' — konten rusak di reader.
-const FIELD_MIMES = {
-  pdf: ['application/pdf'],
-  cover: ['image/jpeg', 'image/png'],
-};
-
-// Signature/magic bytes — mimetype berasal dari client dan bisa dipalsukan.
-const SIGNATURES = {
-  'application/pdf': [Buffer.from('%PDF-')],
-  'image/jpeg': [Buffer.from([0xff, 0xd8, 0xff])],
-  'image/png': [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-};
-
-// Baca beberapa byte awal dan cocokkan dengan signature yang diizinkan.
-function verifySignature(filePath, allowedMimes) {
-  const fd = fs.openSync(filePath, 'r');
-  try {
-    const head = Buffer.alloc(8);
-    const read = fs.readSync(fd, head, 0, 8, 0);
-    return allowedMimes.some((m) =>
-      (SIGNATURES[m] || []).some((sig) => read >= sig.length && head.subarray(0, sig.length).equals(sig)),
-    );
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-// Error yang harus jadi 400, bukan 500. Ditandai lewat properti — error handler
-// di bawah TIDAK boleh mencocokkan teks pesan, karena pesan berubah dan
-// mismatch-nya diam-diam mengubah 400 jadi 500.
-const badFile = (message) => Object.assign(new Error(message), { status: 400 });
-
-const upload = multer({
-  storage: multer.diskStorage({ destination: TMP_DIR, filename: diskFilename }),
-  limits: { fileSize: 100 * 1024 * 1024 }, // 100 MB per file
-  fileFilter: (req, file, cb) => {
-    const allowed = FIELD_MIMES[file.fieldname];
-    if (!allowed) return cb(badFile(`Field file tidak dikenal: ${file.fieldname}`));
-    if (allowed.includes(file.mimetype)) return cb(null, true);
-    cb(badFile(`Field ${file.fieldname} menolak tipe ${file.mimetype}`));
-  },
-});
-
-// Multer khusus cover: hanya jpg/jpeg/png, maksimal 2 MB
-const coverUpload = multer({
-  storage: multer.diskStorage({ destination: TMP_DIR, filename: diskFilename }),
-  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
-  fileFilter: (req, file, cb) => {
-    if (FIELD_MIMES.cover.includes(file.mimetype)) cb(null, true);
-    else cb(badFile(`Format cover harus jpg/png, diterima: ${file.mimetype}`));
-  },
-});
 
 // Semua admin route butuh JWT valid
 router.use(auth);
@@ -89,7 +28,7 @@ router.get('/contents', async (req, res) => {
       .orderBy('c.id', 'desc')
       .select(
         'c.id', 'c.title', 'c.author', 'c.content_type',
-        'c.file_url', 'c.cover_url', 'c.created_at',
+        'c.file_url', 'c.cover_url', 'c.created_at', 'c.license', 'c.source_name',
         'sf.name as sub_field_name', 'f.name as field_name',
       );
     res.json({ status: 'success', data: rows });
@@ -98,16 +37,6 @@ router.get('/contents', async (req, res) => {
     res.status(500).json({ status: 'error', message: 'Gagal mengambil data konten' });
   }
 });
-
-// Hapus file sementara tanpa melempar error jika sudah tidak ada
-function cleanupTmp(...files) {
-  for (const f of files) {
-    if (!f) continue;
-    fs.unlink(f.path, (err) => {
-      if (err && err.code !== 'ENOENT') console.error('[admin/upload] gagal hapus tmp:', f.path, err.message);
-    });
-  }
-}
 
 // POST /api/admin/upload
 router.post(
@@ -130,7 +59,7 @@ router.post(
         return res.status(400).json({ status: 'error', message: 'Cover bukan JPG/PNG yang valid' });
       }
 
-      const { title, author, description, sub_field_id, language } = req.body;
+      const { title, author, description, sub_field_id, language, license, source_name, source_url } = req.body;
       if (!title?.trim()) return res.status(400).json({ status: 'error', message: 'Judul diperlukan' });
 
       // Metadata divalidasi SEBELUM upload — gagal di sini berarti tidak ada
@@ -152,6 +81,14 @@ router.post(
       const lang = language?.trim() || 'id';
       if (!['id', 'en'].includes(lang)) {
         return res.status(400).json({ status: 'error', message: "language harus 'id' atau 'en'" });
+      }
+      const lic = typeof license === 'string' && license.trim() ? license.trim() : null;
+      if (lic !== null && !isLicense(lic)) {
+        return res.status(400).json({ status: 'error', message: 'Lisensi tidak dikenal' });
+      }
+      const srcUrl = typeof source_url === 'string' && source_url.trim() ? source_url.trim() : null;
+      if (srcUrl !== null && !/^https?:\/\//i.test(srcUrl)) {
+        return res.status(400).json({ status: 'error', message: 'URL sumber harus http(s)' });
       }
 
       // Lacak object yang sudah masuk R2 supaya bisa dibersihkan kalau langkah
@@ -176,6 +113,9 @@ router.post(
           sub_field_id: subFieldId,
           language:     lang,
           content_type: 'pdf',
+          license:      lic,
+          source_name:  typeof source_name === 'string' ? source_name.trim().slice(0, 255) || null : null,
+          source_url:   srcUrl,
           file_url:     fileUrl,
           cover_url:    coverUrl,
           created_at:   new Date().toISOString(),
@@ -279,7 +219,7 @@ router.delete('/contents/:id', isAdmin, async (req, res) => {
   }
 });
 
-const ROLES = ['member', 'admin'];
+const ROLES = ['member', 'community', 'admin'];
 
 // GET /api/admin/users — daftar user + role
 router.get('/users', isAdmin, async (req, res) => {
@@ -292,7 +232,7 @@ router.get('/users', isAdmin, async (req, res) => {
   }
 });
 
-// PATCH /api/admin/users/:id/role — ubah role antara member/admin
+// PATCH /api/admin/users/:id/role — ubah role (member/community/admin)
 router.patch('/users/:id/role', isAdmin, async (req, res) => {
   try {
     const { role } = req.body;
@@ -318,15 +258,7 @@ router.patch('/users/:id/role', isAdmin, async (req, res) => {
   }
 });
 
-// Error handler khusus router ini — tangkap error dari multer (fileFilter,
-// limit ukuran) dan kembalikan 400 dengan pesan jelas, bukan 500 generik.
-router.use((err, req, res, next) => {
-  // err.status ditandai oleh badFile(); jangan cocokkan teks pesan — pesan
-  // berubah dan mismatch-nya diam-diam mengubah 400 jadi 500.
-  if (err instanceof multer.MulterError || err.status === 400) {
-    return res.status(400).json({ status: 'error', message: err.message });
-  }
-  next(err);
-});
+// Error multer (fileFilter, limit ukuran) jadi 400, bukan 500 generik.
+router.use(uploadErrorHandler);
 
 module.exports = router;
