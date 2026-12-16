@@ -6,7 +6,7 @@
       "/assets/*",
       "/favicon.svg",
       "/icons.svg",
-      "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map}"
+      "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map,webmanifest}"
     ]
   },
   "responseOverrides": {
@@ -43,5 +43,8 @@
         "Cache-Control": "no-cache"
       }
     }
-  ]
+  ],
+  "mimeTypes": {
+    ".webmanifest": "application/manifest+json"
+  }
 }

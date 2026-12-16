@@ -126,7 +126,7 @@ export default function ContentList() {
                     ) : (
                       <div className="p-2 rounded-xl bg-amber-100 text-amber-700"><BookOpen size={20} /></div>
                     )}
-                    <div className="min-w-0"><h2 className="font-bold text-amber-900 leading-snug">{content.title}</h2><p className="text-xs text-amber-600 mt-1">{content.author || 'Materi ucup-edu-lib'}</p></div>
+                    <div className="min-w-0"><h2 className="font-sans font-bold text-amber-900 leading-snug">{content.title}</h2><p className="text-xs text-amber-600 mt-1">{content.author || 'Materi ucup-edu-lib'}</p></div>
                   </div>
                   <p className="text-sm text-gray-600 leading-relaxed mt-4 flex-1">{content.description || 'Materi pembelajaran untuk memperluas wawasanmu.'}</p>
                   <Progress pct={pct} lastPage={lastPage} />

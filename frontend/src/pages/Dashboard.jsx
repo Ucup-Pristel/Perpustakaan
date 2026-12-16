@@ -71,7 +71,7 @@ export default function Dashboard() {
               {summary.recent_reads.map(item => (
                 <article key={item.content_id} className="bg-white rounded-2xl border border-orange-100 shadow-sm p-5 flex flex-col">
                   <span className="text-xs font-semibold text-amber-700">Level {item.level || '-'}</span>
-                  <h3 className="font-bold text-amber-900 mt-2">{item.title}</h3>
+                  <h3 className="font-sans font-bold text-amber-900 mt-2">{item.title}</h3>
                   <p className="text-sm text-gray-600 mt-1">{item.author || 'Materi ucup-edu-lib'}</p>
                   <p className="text-xs text-gray-500 mt-3">Terakhir dibaca {formatDate(item.updated_at)}</p>
                   <Link to={`/read/${item.content_id}`} className="mt-4 inline-flex items-center justify-center gap-1 rounded-lg bg-amber-500 py-2 text-sm font-medium text-white hover:bg-amber-600">
