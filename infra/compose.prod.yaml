@@ -105,6 +105,8 @@ services:
       R2_PUBLIC_URL: ${R2_PUBLIC_URL:?R2_PUBLIC_URL is required}
       # Optional: empty disables POST /api/auth/google (503).
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Optional: Community account the book bot submits as (bot/run.js).
+      BOT_USER_EMAIL: ${BOT_USER_EMAIL:-}
     expose:
       - "3000"
     networks:

@@ -20,6 +20,7 @@ WORKDIR /app
 # Code owned by root (read-only for the `node` runtime user); only /app/tmp is writable.
 COPY --from=deps /app/node_modules ./node_modules
 COPY backend ./backend
+COPY bot ./bot
 COPY database/migrations ./database/migrations
 COPY knexfile.js ./knexfile.js
 # One-shot ops scripts, dijalankan manual via `compose run --rm` (tidak pernah saat startup).
