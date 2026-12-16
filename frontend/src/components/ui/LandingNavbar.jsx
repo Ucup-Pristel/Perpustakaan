@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BookMarked, Compass, Menu, X } from 'lucide-react'
+import { ArrowRight, Menu, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { Wordmark } from './Logo'
 
 const SECTION_LINKS = [
   { label: 'Tentang', hash: 'tentang' },
@@ -14,7 +15,7 @@ const SECTION_LINKS = [
 /**
  * Navigasi landing. Terpisah dari Navbar perpustakaan supaya landing bisa
  * memakai latar terang yang berubah saat digulir, sementara halaman aplikasi
- * tetap memakai navbar amber yang sudah ada.
+ * memakai Navbar aplikasi.
  *
  * `active` dipakai untuk memudarkan background saat di atas hero.
  */
@@ -49,14 +50,14 @@ export default function LandingNavbar({ active = true }) {
       }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-2.5" aria-label="Edulib, beranda">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-clay text-ivory shadow-sm">
-            <BookMarked className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="font-serif text-xl tracking-tight text-charcoal">Edulib</span>
+        <Link to="/" className="flex items-center rounded-lg" aria-label="Edulib, beranda">
+          <Wordmark />
         </Link>
 
         <nav className="hidden items-center gap-7 lg:flex" aria-label="Navigasi utama">
+          <Link to="/library" className="text-sm font-semibold text-clay-deep transition hover:text-clay">
+            Perpustakaan
+          </Link>
           {SECTION_LINKS.map(({ label, hash }) => (
             <a
               key={hash}
@@ -69,12 +70,6 @@ export default function LandingNavbar({ active = true }) {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Link
-            to="/library"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink/80 transition hover:text-clay-deep"
-          >
-            <Compass className="h-4 w-4" aria-hidden="true" /> Perpustakaan
-          </Link>
           {isAuthenticated ? (
             <Link
               to="/dashboard"
@@ -111,6 +106,9 @@ export default function LandingNavbar({ active = true }) {
           className="border-t border-sand bg-ivory px-4 pb-5 pt-3 lg:hidden"
         >
           <nav className="flex flex-col" aria-label="Navigasi mobile">
+            <Link to="/library" onClick={() => setOpen(false)} className="border-b border-sand/60 py-3 text-sm font-semibold text-clay-deep">
+              Perpustakaan
+            </Link>
             {SECTION_LINKS.map(({ label, hash }) => (
               <a
                 key={hash}
@@ -121,9 +119,6 @@ export default function LandingNavbar({ active = true }) {
                 {label}
               </a>
             ))}
-            <Link to="/library" onClick={() => setOpen(false)} className="border-b border-sand/60 py-3 text-sm text-ink/80">
-              Perpustakaan
-            </Link>
             <Link
               to={isAuthenticated ? '/dashboard' : '/login'}
               onClick={() => setOpen(false)}

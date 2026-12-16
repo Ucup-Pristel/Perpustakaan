@@ -29,8 +29,8 @@ const FEATURES = [
   },
   {
     icon: ListChecks,
-    title: 'Pohon minat & jurusan',
-    body: 'Bidang dan sub-bidang disusun sebagai jalur karier, bukan kategori subjek yang kaku.',
+    title: 'Kategori berbasis bidang',
+    body: 'Koleksi dikelompokkan per bidang dan sub-bidang, jadi bacaan yang relevan mudah ditemukan.',
   },
   {
     icon: Layers,
@@ -137,7 +137,7 @@ function About() {
         <SectionHeading
           eyebrow="Tentang Edulib"
           title="Jembatan dari bacaan ringan menuju literatur akademis."
-          body="Edulib adalah perpustakaan digital yang dirancang sebagai kompas karier dan minat. Alih-alih menyusun koleksi berdasarkan kategori subjek yang kaku, Edulib menata bacaan mengikuti jalur minat dan jurusan."
+          body="Edulib adalah perpustakaan digital terbuka untuk semua. Buku dan materi belajar bisa dibaca gratis langsung di browser, ditata per bidang dan tingkat supaya mudah dijelajahi."
         />
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="rounded-2xl border border-sand bg-cream/60 p-6">
@@ -151,7 +151,7 @@ function About() {
             <Compass className="h-6 w-6 text-clay" aria-hidden="true" />
             <h3 className="mt-4 font-serif text-xl text-charcoal">Berbasis minat</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Materi dihubungkan dengan bidang dan sub-bidang yang relevan dengan arah studi dan karier.
+              Materi dikelompokkan per bidang dan sub-bidang, sehingga bacaan yang sesuai minatmu mudah ditemukan.
             </p>
           </div>
         </div>
@@ -325,7 +325,7 @@ function Mission() {
           <SectionHeading eyebrow="Misi kami" title="Membantu pelajar menemukan arah, bukan sekadar bahan bacaan." />
           <div className="space-y-6">
             {[
-              'Membantu siswa menemukan jalur karier dan jurusan kuliah melalui eksplorasi bacaan bertingkat.',
+              'Membuka akses bacaan berkualitas yang gratis dan bisa dibaca siapa saja, di mana saja.',
               'Menyediakan konten yang dikurasi dengan gradasi kesulitan dari eksplorasi hingga pra-kuliah.',
               'Menggantikan kategori subjek yang kaku dengan kategori berbasis pohon minat dan jurusan.',
               'Memberi gambaran nyata tentang apa yang dipelajari di bangku kuliah sebelum memilih jurusan.',
