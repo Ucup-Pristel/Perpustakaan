@@ -130,7 +130,7 @@ test('staging infra: no auto-migration on startup, isolation boundaries preserve
   assert.doesNotMatch(compose, /migrat|command:|entrypoint:/i);
   assert.doesNotMatch(compose, /^\s{2}postgres:/m, 'staging tidak boleh mendefinisikan PostgreSQL');
   assert.match(compose, /external: true\n\s+name: edulib_database/);
-  assert.equal((compose.match(/read_only: true/g) || []).length, 2);
+  assert.equal((compose.match(/read_only: true/g) || []).length, 3, 'api, reader dan nginx read-only');
   assert.match(compose, /"127\.0\.0\.1:18081:80"/);
   assert.equal((compose.match(/^\s+- "[^"]*:\d+:\d+"$/gm) || []).length, 1, 'hanya satu port publish');
   assert.match(compose, /DB_DATABASE: \$\{STAGING_DB_NAME:\?/);
