@@ -192,7 +192,7 @@ pgp "$SRC" verify "$BACKUP" 2> "$WORK/verify.log" || { cat "$WORK/verify.log" >&
 [ "$(q "$SRC" "SELECT count(*) FROM pg_database WHERE datname LIKE 'edulib_verify_%';")" = 0 ] || fail "verify left scratch DB"
 ok "verify: restored into throwaway DB, sequences/constraints ok, scratch DB dropped"
 pgp "$SRC" report > "$WORK/src.report" 2> /dev/null || fail "src report"
-grep -c '^table|' "$WORK/src.report" | grep -x 12 > /dev/null || fail "src report tables"
+grep -c '^table|' "$WORK/src.report" | grep -x "$APP_TABLES" > /dev/null || fail "src report tables"
 dc "$SRC" stop > /dev/null   # old VPS kept intact (volume preserved) as rollback option
 
 # ---------------- 6. Destination: guarded restore ----------------
