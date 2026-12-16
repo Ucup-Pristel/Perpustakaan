@@ -170,7 +170,8 @@ services:
     security_opt:
       - no-new-privileges:true
     cpus: 0.5
-    mem_limit: 128m
+    # 2000 TLS readers plus the 32 MB read cache filled 128 MB in the load test.
+    mem_limit: 256m
     tmpfs:
       - /var/cache/nginx:rw,nosuid,size=64m
       - /var/run:rw,nosuid,size=8m

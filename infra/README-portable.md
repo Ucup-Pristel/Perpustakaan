@@ -40,7 +40,7 @@ A copy of the Docker volume is **not** a backup. Only a `pg_dump` file that pass
 
 ## 1. Fresh VPS setup
 
-Ubuntu 24.04 LTS, 4 vCPU / 8 GB. Compose limits: postgres 2 CPU / 2 GB, api 1.5 CPU / 768 MB, reader 1 CPU / 256 MB, nginx 0.5 CPU / 128 MB. That leaves page cache and room for backups.
+Ubuntu 24.04 LTS, 4 vCPU / 8 GB. Compose limits: postgres 2 CPU / 2 GB, api 1.5 CPU / 768 MB, reader 1 CPU / 256 MB, nginx 0.5 CPU / 256 MB. That leaves page cache and room for backups.
 
 ```bash
 # Docker Engine + Compose plugin (official repository)

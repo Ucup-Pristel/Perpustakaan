@@ -2,6 +2,7 @@
 // Run through test/load/run.sh, never against production.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import { Counter } from 'k6/metrics';
 
 const BASE = __ENV.BASE_URL;
 const READERS = Number(__ENV.READERS || 2000);
@@ -25,6 +26,9 @@ export const options = {
   ])),
 };
 
+// Status 0 = no answer: timeout, refused or reset connection.
+const failures = Object.fromEntries([0, 429, 500, 502, 503, 504].map((s) => [s, new Counter(`failed_${s}`)]));
+
 const pick = (n) => Math.floor(Math.random() * n);
 
 function get(name, path) {
@@ -36,6 +40,7 @@ function get(name, path) {
     tags: { name },
     timeout: '30s',
   });
+  failures[res.status]?.add(1);
   check(res, { 'status 200': (r) => r.status === 200 });
 }
 
@@ -69,6 +74,8 @@ export function handleSummary({ metrics }) {
       '|---|---|---|---|---|',
       ...['fields', 'catalog', 'detail', 'search'].map((n) => row(n, `{name:${n}}`)),
       row('all', ''),
+      '',
+      `Failures by status: ${Object.keys(failures).filter((s) => metrics[`failed_${s}`]).map((s) => `${s} (${metrics[`failed_${s}`].values.count})`).join(', ') || 'none'}`,
       '',
     ].join('\n'),
   };
