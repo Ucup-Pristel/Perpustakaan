@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, matchPath } 
 import { Loader2 } from 'lucide-react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Navbar from './components/Navbar'
-import Career from './pages/Career'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ForgotPassword from './pages/ForgotPassword'
@@ -71,7 +70,7 @@ function NotFound() {
 
 // Landing (route "/") punya navigasi sendiri; halaman aplikasi memakai Navbar aplikasi.
 // Memakai matchPath, bukan cek pathname mentah, supaya `/library` tidak ikut.
-const APP_ROUTES = ['/library', '/karier', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/read/:contentId', '/field/:fieldId', '/dashboard', '/admin']
+const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/read/:contentId', '/field/:fieldId', '/dashboard', '/admin']
 
 function AppShell() {
   const { pathname } = useLocation()
@@ -84,7 +83,8 @@ function AppShell() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/library" element={<Library />} />
-          <Route path="/karier" element={<Career />} />
+          {/* Halaman Karier sudah dihapus; tautan lama diarahkan ke Perpustakaan. */}
+          <Route path="/karier/*" element={<Navigate to="/library" replace />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />

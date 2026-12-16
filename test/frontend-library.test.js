@@ -360,18 +360,21 @@ test('Library shelves: real data, carousel, filters, responsive and failure stat
     await until(() => evaluate('document.querySelectorAll("[data-shelf]").length > 2'), 'all shelves restored');
   });
 
-  await t.test('field links and career route preserve catalog navigation', async () => {
+  await t.test('field links stay in the library and old career links redirect', async () => {
     state.offline = false; state.empty = false; state.failFields = false; state.failNewest = false; state.failCategoryIds.clear();
     await viewport(1440, 900);
     await navigate();
     await evaluate('document.querySelector("[data-shelf=\\"Kesehatan\\"] a[href=\\"/field/3\\"]").click()');
     await until(() => evaluate('location.pathname === "/field/3"'), 'field navigation');
-    const back = await evaluate('document.querySelector("a[href=\\"/karier\\"]")?.textContent.trim()');
-    assert.match(back || '', /karier/i);
+    await until(() => evaluate('!!document.querySelector("main a[href=\\"/library\\"]")'), 'back to library link');
+    const back = await evaluate('document.querySelector("main a[href=\\"/library\\"]").textContent.trim()');
+    assert.match(back, /perpustakaan/i);
+    assert.equal(await evaluate('!!document.querySelector("a[href=\\"/karier\\"]")'), false, 'no career links');
     await navigate('/karier');
-    await until(() => evaluate('document.body.textContent.includes("Pohon Minat & Karier")'), 'career page');
-    assert.equal(await evaluate('document.querySelectorAll("header").length'), 1, 'single navbar');
-    await navigate('/library');
+    await until(() => evaluate('location.pathname === "/library"'), 'career redirect');
+    await navigate('/karier/lama');
+    await until(() => evaluate('location.pathname === "/library"'), 'career sub-path redirect');
+    assert.equal(await evaluate('document.querySelectorAll("nav[aria-label=\\"Navigasi aplikasi\\"]").length'), 1, 'single navbar');
   });
 
   await t.test('broken covers fall back, unavailable books stay non-clickable', async () => {
@@ -498,11 +501,11 @@ test('Library shelves: real data, carousel, filters, responsive and failure stat
     assert.equal((await sample()).overflow, false);
   });
 
-  await t.test('navbar keeps real search/account flows and career route', async () => {
+  await t.test('navbar keeps real search/account flows without career route', async () => {
     state.offline = false; state.empty = false; state.failFields = false; state.failNewest = false; state.failCategoryIds.clear();
     await viewport(1440, 900);
     await navigate();
-    assert.equal(await evaluate('!!document.querySelector("nav a[href=\\"/karier\\"]")'), true);
+    assert.equal(await evaluate('!!document.querySelector("nav a[href=\\"/karier\\"]")'), false);
     const loginHref = await evaluate('document.querySelector("header a[href=\\"/login\\"]")?.getAttribute("href")');
     assert.equal(loginHref, '/login');
 

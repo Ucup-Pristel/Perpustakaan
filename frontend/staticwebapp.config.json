@@ -2,7 +2,12 @@
   "$schema": "https://json.schemastore.org/staticwebapp.config.json",
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/favicon.svg", "/icons.svg", "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map}"]
+    "exclude": [
+      "/assets/*",
+      "/favicon.svg",
+      "/icons.svg",
+      "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map,webmanifest}"
+    ]
   },
   "responseOverrides": {
     "404": {
@@ -17,6 +22,16 @@
   },
   "routes": [
     {
+      "route": "/karier",
+      "redirect": "/library",
+      "statusCode": 301
+    },
+    {
+      "route": "/karier/*",
+      "redirect": "/library",
+      "statusCode": 301
+    },
+    {
       "route": "/assets/*",
       "headers": {
         "Cache-Control": "public, max-age=31536000, immutable"
@@ -28,5 +43,8 @@
         "Cache-Control": "no-cache"
       }
     }
-  ]
+  ],
+  "mimeTypes": {
+    ".webmanifest": "application/manifest+json"
+  }
 }

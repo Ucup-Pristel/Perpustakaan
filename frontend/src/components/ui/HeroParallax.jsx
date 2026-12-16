@@ -56,17 +56,17 @@ function HeroHeader() {
     <div className="hero-header relative z-10 mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8">
       <p className="inline-flex items-center gap-2 rounded-full border border-sand bg-cream/70 px-3 py-1 text-xs font-medium text-clay-deep">
         <LibraryBig className="h-3.5 w-3.5" aria-hidden="true" />
-        Perpustakaan digital &amp; eksplorasi karier
+        Perpustakaan digital terbuka untuk semua
       </p>
       <h1
         id="hero-title"
-        className="mt-6 max-w-3xl font-serif text-[2.5rem] leading-[1.06] tracking-tight text-charcoal sm:text-5xl lg:text-6xl"
+        className="mt-6 max-w-4xl font-serif text-[2.5rem] leading-[1.06] tracking-tight text-charcoal sm:text-5xl lg:text-6xl"
       >
         Temukan Ilmu. Jelajahi Potensi.{' '}
         <span className="text-clay-deep">Bangun Masa Depan.</span>
       </h1>
       <p className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-        Edulib menghubungkan akses literasi digital dengan eksplorasi minat dan karier dalam satu platform pembelajaran.
+        Baca buku dan materi belajar secara gratis, langsung di browser. Kapan saja, dari mana saja.
       </p>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <Link

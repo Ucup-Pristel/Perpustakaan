@@ -21,7 +21,7 @@ function BookCard({ item }) {
 
       {/* Info */}
       <div className="flex flex-col gap-1 p-4 flex-1">
-        <h2 className="text-sm font-bold text-amber-900 leading-snug line-clamp-2">{item.title}</h2>
+        <h2 className="font-sans text-sm font-bold text-amber-900 leading-snug line-clamp-2">{item.title}</h2>
         <p className="text-xs text-amber-700">{item.author || 'Materi ucup-edu-lib'}</p>
         {/* description intentionally hidden — still indexed by search */}
         <div className="flex flex-wrap gap-1 mt-auto pt-2">

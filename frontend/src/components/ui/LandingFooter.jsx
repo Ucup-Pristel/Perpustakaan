@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { BookMarked, Compass, GraduationCap, Layers } from 'lucide-react'
+import { BookMarked, GraduationCap, Layers } from 'lucide-react'
+import { LogoMark } from './Logo'
 
 const FOOTER_CONTACT = {
   email: 'rasyidaulia@edulib.id',
@@ -18,7 +19,6 @@ const PAGE_LINKS = [
 
 const PRODUCT_LINKS = [
   { label: 'Perpustakaan Digital', to: '/library', icon: BookMarked },
-  { label: 'Eksplorasi Karier', to: '/library', icon: Compass },
   { label: 'Cari Materi', to: '/search', icon: Layers },
   { label: 'Masuk', to: '/login', icon: GraduationCap },
 ]
@@ -38,19 +38,19 @@ export default function LandingFooter() {
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-1">
-            <Link to="/" className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-clay text-ivory">
-                <BookMarked className="h-5 w-5" aria-hidden="true" />
+            <Link to="/" className="flex items-center gap-2.5" aria-label="Edulib, beranda">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ivory">
+                <LogoMark className="h-6 w-auto" />
               </span>
-              <span className="font-serif text-xl tracking-tight">Edulib</span>
+              <span className="font-serif text-xl font-semibold tracking-tight">Edulib</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ivory/60">
-              Perpustakaan digital dan ruang eksplorasi minat serta karier untuk pelajar dan pendidik.
+              Perpustakaan digital terbuka untuk pelajar, pendidik, dan siapa pun yang ingin terus belajar.
             </p>
           </div>
 
           <nav aria-labelledby="footer-halaman">
-            <h2 id="footer-halaman" className="text-xs font-semibold uppercase tracking-[0.18em] text-ivory/50">
+            <h2 id="footer-halaman" className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/50">
               Halaman
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm">
@@ -65,7 +65,7 @@ export default function LandingFooter() {
           </nav>
 
           <nav aria-labelledby="footer-platform">
-            <h2 id="footer-platform" className="text-xs font-semibold uppercase tracking-[0.18em] text-ivory/50">
+            <h2 id="footer-platform" className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/50">
               Platform
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm">
@@ -83,7 +83,7 @@ export default function LandingFooter() {
           <div>
             <h2
               id="footer-kontak"
-              className="text-xs font-semibold uppercase tracking-[0.18em] text-ivory/50"
+              className="font-sans text-xs font-semibold uppercase tracking-[0.18em] text-ivory/50"
             >
               Kontak
             </h2>

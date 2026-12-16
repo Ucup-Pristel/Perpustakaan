@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BookMarked,
   ChevronDown,
-  Compass,
   LayoutDashboard,
+  LibraryBig,
   Loader2,
   LogIn,
   LogOut,
@@ -15,8 +14,9 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
+import { Wordmark } from './ui/Logo'
 
-const navLinkClass = 'rounded-full px-3 py-1.5 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-clay-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay'
+const navLinkClass = 'rounded-full px-3 py-1.5 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-clay-deep aria-[current=page]:bg-cream aria-[current=page]:text-clay-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay'
 const iconButtonClass = 'inline-flex h-9 w-9 items-center justify-center rounded-full border border-sand bg-ivory text-charcoal transition-colors hover:border-clay hover:text-clay-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay'
 
 export default function Navbar() {
@@ -150,29 +150,25 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 border-b border-sand/80 bg-ivory/95 backdrop-blur-md">
       <nav className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5 sm:px-6 lg:px-8" aria-label="Navigasi aplikasi">
         <Link
-          to="/library"
-          className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay"
-          aria-label="Edulib, perpustakaan"
+          to="/"
+          className="flex min-w-0 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay"
+          aria-label="Edulib, beranda"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-clay text-ivory shadow-sm">
-            <BookMarked className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="font-serif text-xl tracking-tight text-charcoal">Edulib</span>
+          <Wordmark />
         </Link>
 
         <div className="ml-2 hidden items-center gap-1 md:flex">
-          <Link to="/library" className={navLinkClass} aria-current={pathname === '/library' ? 'page' : undefined}>Perpustakaan</Link>
-          <Link to="/karier" className={navLinkClass} aria-current={pathname === '/karier' || pathname.startsWith('/field/') ? 'page' : undefined}>Eksplorasi Karier</Link>
+          <Link to="/library" className={navLinkClass} aria-current={pathname === '/library' || pathname.startsWith('/field/') ? 'page' : undefined}>Perpustakaan</Link>
         </div>
 
         <div className="ml-auto flex min-w-0 items-center gap-1.5">
-          <Link to="/karier" className={`${iconButtonClass} md:hidden`} aria-label="Eksplorasi karier">
-            <Compass className="h-4 w-4" aria-hidden="true" />
-          </Link>
-
           <form role="search" onSubmit={submitSearch} className="relative hidden w-52 sm:block lg:w-72">
             {searchField(desktopSearchRef)}
           </form>
+
+          <Link to="/library" className={`${iconButtonClass} md:hidden`} aria-label="Perpustakaan" aria-current={pathname === '/library' ? 'page' : undefined}>
+            <LibraryBig className="h-4 w-4" aria-hidden="true" />
+          </Link>
 
           <button type="button" className={`${iconButtonClass} sm:hidden`} onClick={openSearch} aria-label="Buka pencarian" aria-expanded={searchOpen}>
             <Search className="h-4 w-4" aria-hidden="true" />

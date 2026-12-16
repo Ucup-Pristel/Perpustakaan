@@ -82,8 +82,8 @@ export default function ContentList() {
   return (
     <main className="min-h-screen bg-orange-50 px-4 sm:px-6 py-8">
       <div className="max-w-6xl mx-auto">
-        <Link to="/karier" className="inline-flex items-center gap-1 text-sm text-amber-700 hover:text-amber-900 mb-6">
-          <ArrowLeft size={16} /> Kembali ke eksplorasi karier
+        <Link to="/library" className="inline-flex items-center gap-1 text-sm text-amber-700 hover:text-amber-900 mb-6">
+          <ArrowLeft size={16} /> Kembali ke perpustakaan
         </Link>
 
         <div className="bg-gradient-to-br from-amber-800 to-orange-700 text-white rounded-2xl px-6 py-8 mb-8">
@@ -126,7 +126,7 @@ export default function ContentList() {
                     ) : (
                       <div className="p-2 rounded-xl bg-amber-100 text-amber-700"><BookOpen size={20} /></div>
                     )}
-                    <div className="min-w-0"><h2 className="font-bold text-amber-900 leading-snug">{content.title}</h2><p className="text-xs text-amber-600 mt-1">{content.author || 'Materi ucup-edu-lib'}</p></div>
+                    <div className="min-w-0"><h2 className="font-sans font-bold text-amber-900 leading-snug">{content.title}</h2><p className="text-xs text-amber-600 mt-1">{content.author || 'Materi ucup-edu-lib'}</p></div>
                   </div>
                   <p className="text-sm text-gray-600 leading-relaxed mt-4 flex-1">{content.description || 'Materi pembelajaran untuk memperluas wawasanmu.'}</p>
                   <Progress pct={pct} lastPage={lastPage} />

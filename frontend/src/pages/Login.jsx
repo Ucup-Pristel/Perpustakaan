@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, LogIn, AlertCircle, Loader2 } from 'lucide-react'
+import { LogIn, AlertCircle, Loader2 } from 'lucide-react'
+import { LogoMark } from '../components/ui/Logo'
 import { useAuth } from '../context/AuthContext'
 
 export default function Login() {
@@ -27,16 +28,16 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-orange-50 flex flex-col items-center justify-center px-4">
+    <div className="min-h-screen bg-ivory flex flex-col items-center justify-center px-4">
       {/* Card */}
       <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-orange-100 overflow-hidden">
         {/* Header strip */}
         <div className="bg-gradient-to-r from-amber-800 to-orange-700 px-6 py-8 text-center">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-amber-100 mb-3">
-            <BookOpen className="w-7 h-7 text-amber-800" />
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-white mb-3 shadow-sm">
+            <LogoMark className="w-9 h-auto" />
           </div>
           <h1 className="text-white text-2xl font-extrabold tracking-tight">Masuk Akun</h1>
-          <p className="text-amber-200 text-sm mt-1">Kompas Karier &amp; Minat</p>
+          <p className="text-amber-100 text-sm mt-1">Perpustakaan digital terbuka</p>
         </div>
 
         {/* Form */}

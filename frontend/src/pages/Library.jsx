@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, BookOpen, RefreshCw, Telescope } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BookOpen, RefreshCw } from 'lucide-react'
 import { apiFetch } from '../lib/api'
 import CategoryPills from '../components/library/CategoryPills'
 import BookShelf from '../components/library/BookShelf'
@@ -282,12 +282,6 @@ export default function Library() {
             <BookOpen className="mx-auto h-8 w-8 text-clay/60" aria-hidden="true" />
             <p className="mt-3 font-serif text-xl text-charcoal">Belum ada koleksi.</p>
             <p className="mt-1 text-sm text-muted">Materi yang dipublikasikan akan muncul di sini.</p>
-            <Link
-              to="/karier"
-              className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-charcoal/20 px-4 py-2 text-sm font-semibold text-charcoal transition-colors hover:border-clay hover:text-clay-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay"
-            >
-              Jelajahi minat &amp; karier <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
           </div>
         )}
 
@@ -313,23 +307,6 @@ export default function Library() {
           </div>
         )}
 
-        {!state.loading && !state.error && hasBooks && (
-          <aside className="mt-12 flex flex-col gap-4 rounded-2xl border border-sand bg-cream/40 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="flex items-start gap-3">
-              <Telescope className="mt-0.5 h-5 w-5 shrink-0 text-clay-deep" aria-hidden="true" />
-              <div>
-                <p className="font-serif text-lg text-charcoal">Belum yakin mulai dari mana?</p>
-                <p className="mt-0.5 text-sm text-muted">Temukan arah lewat pohon minat dan karier Edulib.</p>
-              </div>
-            </div>
-            <Link
-              to="/karier"
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-charcoal px-4 py-2 text-sm font-semibold text-ivory transition-colors hover:bg-clay-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay"
-            >
-              Eksplorasi karier <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </aside>
-        )}
       </div>
     </main>
   )

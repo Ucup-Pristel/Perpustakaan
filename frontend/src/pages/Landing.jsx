@@ -29,8 +29,8 @@ const FEATURES = [
   },
   {
     icon: ListChecks,
-    title: 'Pohon minat & jurusan',
-    body: 'Bidang dan sub-bidang disusun sebagai jalur karier, bukan kategori subjek yang kaku.',
+    title: 'Kategori berbasis bidang',
+    body: 'Koleksi dikelompokkan per bidang dan sub-bidang, jadi bacaan yang relevan mudah ditemukan.',
   },
   {
     icon: Layers,
@@ -63,7 +63,7 @@ const LEVELS = [
 
 /**
  * Ambil data dengan dua tahap supaya fetch kedua ringan:
- * 1. `/api/fields` (paralel dengan`) — untuk showcase karier.
+ * 1. `/api/fields` (paralel dengan`) — untuk showcase kategori.
  * 2. `/api/contents?limit=...` per bidang dengan slug yang dikenal /library.
  * Semua kegagalan ditelan menjadi state kosong: landing tetap utuh tanpa backend.
  */
@@ -137,7 +137,7 @@ function About() {
         <SectionHeading
           eyebrow="Tentang Edulib"
           title="Jembatan dari bacaan ringan menuju literatur akademis."
-          body="Edulib adalah perpustakaan digital yang dirancang sebagai kompas karier dan minat. Alih-alih menyusun koleksi berdasarkan kategori subjek yang kaku, Edulib menata bacaan mengikuti jalur minat dan jurusan."
+          body="Edulib adalah perpustakaan digital terbuka untuk semua. Buku dan materi belajar bisa dibaca gratis langsung di browser, ditata per bidang dan tingkat supaya mudah dijelajahi."
         />
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="rounded-2xl border border-sand bg-cream/60 p-6">
@@ -151,7 +151,7 @@ function About() {
             <Compass className="h-6 w-6 text-clay" aria-hidden="true" />
             <h3 className="mt-4 font-serif text-xl text-charcoal">Berbasis minat</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Materi dihubungkan dengan bidang dan sub-bidang yang relevan dengan arah studi dan karier.
+              Materi dikelompokkan per bidang dan sub-bidang, sehingga bacaan yang sesuai minatmu mudah ditemukan.
             </p>
           </div>
         </div>
@@ -265,13 +265,13 @@ function LibraryShowcase({ contents, loading }) {
   )
 }
 
-function CareerShowcase({ fields, loading }) {
+function CategoryShowcase({ fields, loading }) {
   return (
-    <section id="karier" className="scroll-mt-24 bg-charcoal text-ivory">
+    <section id="kategori" className="scroll-mt-24 bg-charcoal text-ivory">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay">Eksplorasi karier</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay">Kategori</p>
             <h2 className="mt-3 max-w-lg font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
               Jelajahi bidang sebelum memilih jurusan.
             </h2>
@@ -280,10 +280,10 @@ function CareerShowcase({ fields, loading }) {
               menghubungkan minat dengan materi pembelajaran yang relevan.
             </p>
             <Link
-              to="/karier"
+              to="/library"
               className="mt-8 inline-flex items-center gap-2 rounded-full bg-ivory px-5 py-2.5 text-sm font-semibold text-charcoal transition hover:bg-cream"
             >
-              Mulai eksplorasi <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              Buka perpustakaan <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
@@ -325,7 +325,7 @@ function Mission() {
           <SectionHeading eyebrow="Misi kami" title="Membantu pelajar menemukan arah, bukan sekadar bahan bacaan." />
           <div className="space-y-6">
             {[
-              'Membantu siswa menemukan jalur karier dan jurusan kuliah melalui eksplorasi bacaan bertingkat.',
+              'Membuka akses bacaan berkualitas yang gratis dan bisa dibaca siapa saja, di mana saja.',
               'Menyediakan konten yang dikurasi dengan gradasi kesulitan dari eksplorasi hingga pra-kuliah.',
               'Menggantikan kategori subjek yang kaku dengan kategori berbasis pohon minat dan jurusan.',
               'Memberi gambaran nyata tentang apa yang dipelajari di bangku kuliah sebelum memilih jurusan.',
@@ -407,7 +407,7 @@ export default function Landing() {
         <About />
         <Features />
         <LibraryShowcase contents={contents} loading={loading} />
-        <CareerShowcase fields={fields} loading={loading} />
+        <CategoryShowcase fields={fields} loading={loading} />
         <Mission />
         <CallToAction />
       </main>
