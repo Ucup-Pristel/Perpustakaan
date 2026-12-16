@@ -30,8 +30,9 @@ Backend:
 - Port 3000
 
 Database:
-- SQLite
-- Knex.js
+- PostgreSQL 17 in production and staging
+- SQLite still supported for local development and the SQLite test suite
+- Knex.js (`DB_CLIENT=pg` selects PostgreSQL, otherwise SQLite)
 - schema changes through Knex migrations
 
 Object storage:
@@ -45,8 +46,8 @@ Authentication:
 - protected routes use the existing auth middleware
 
 Search:
-- Fuse.js
-- queryParser synonym expansion
+- `GET /api/search` (used by the frontend): Fuse.js + queryParser synonym expansion, in backend/server.js
+- `GET /api/contents/search`: Knex `whereILike` (ILIKE on PostgreSQL, LIKE on SQLite)
 
 Production frontend:
 - Azure Static Web Apps
@@ -54,16 +55,24 @@ Production frontend:
 - www.edulib.id
 
 Production API:
-- Ubuntu VPS
+- Akamai Linode VPS, Singapore, 4 vCPU shared / 8 GB RAM
 - api.edulib.id
-- Nginx reverse proxy
-- PM2
-- Let's Encrypt
-- Node binds behind Nginx on port 3000
+- Docker Compose project `edulib-prod` (infra/compose.prod.yaml):
+  - `edulib-prod-nginx` (nginx 1.29, the only public entry, ports 80/443, TLS)
+  - `edulib-prod-api` (Express, port 3000 inside the private network only)
+  - `edulib-prod-postgres` (PostgreSQL 17, private network only, no published port)
+- Let's Encrypt via certbot webroot + infra/certbot-deploy-hook.sh
+- No PM2 on the production VPS
+
+Staging:
+- separate Compose project `edulib-staging` (infra/compose.staging.yaml) with its own api, nginx and PostgreSQL database
+- staging and production never share a database, role, network or Compose project
 
 CI/CD:
-- frontend deployment is handled separately through Azure Static Web Apps workflow
-- backend deployment is handled through GitHub Actions → SSH → scripts/deploy.sh
+- frontend deployment is handled separately through the Azure Static Web Apps workflow
+- backend workflow (.github/workflows/deploy-backend.yml) runs only the test gate on push/PR: lint, frontend build, syntax check, full test suite with a PostgreSQL 17 service, npm audit, Docker image build, backup/restore rehearsal
+- there is no automatic backend deploy; the Docker production stack is updated manually following infra/README-portable.md
+- the old SSH → scripts/deploy.sh → PM2 job is manual legacy only (workflow_dispatch with a confirmation phrase); do not treat it as the production path
 
 ## Architecture Invariants
 
@@ -73,19 +82,25 @@ Do not store uploaded PDFs or covers on VPS disk.
 
 Use Cloudflare R2 for media storage.
 
-Do not replace SQLite with another database during unrelated work.
+PostgreSQL 17 is the production database. Do not replace it during unrelated work.
+
+Keep queries working on both PostgreSQL and SQLite while the SQLite test suite exists (for example prefer `whereILike` over `where(col, 'like', ...)`).
 
 Do not replace Knex with another ORM.
 
-Do not introduce Docker, Kubernetes, microservices, Redis, queues, or additional infrastructure without a concrete requirement.
+Production runs on Docker Compose. Do not add Kubernetes, Redis, queues, or other new infrastructure without a concrete requirement. The planned Rust read service (see Roadmap) is the agreed exception, and only when that phase starts.
+
+Migrations in production run explicitly through scripts/migrate-prod.js, never on container startup.
+
+Backups are verified `pg_dump` files from scripts/pg-portable.sh. A copy of the Docker volume is not a backup.
 
 Do not merge frontend and backend deployment flows.
 
 Frontend production deployment belongs to Azure Static Web Apps.
 
-Backend production deployment belongs to the VPS.
+Backend production deployment belongs to the VPS (Docker Compose).
 
-Backend port 3000 is reserved for the Express API.
+Backend port 3000 is reserved for the Express API. It is never published to the host; only nginx is public.
 
 Do not use port 3101 for the application; it is reserved for Hermes-related infrastructure.
 
@@ -102,8 +117,18 @@ For schema changes, inspect:
 - knexfile.js
 - backend/models/db.js
 
-For production backend deployment, inspect:
+For production/staging infrastructure, inspect:
+- infra/compose.prod.yaml, infra/compose.staging.yaml
+- infra/Dockerfile.api
+- infra/nginx/prod.conf, infra/nginx/staging.conf
+- infra/README-portable.md, infra/README-staging.md
+- scripts/migrate-prod.js, scripts/migrate-staging.js, scripts/pg-portable.sh
+
+For CI, inspect:
 - .github/workflows/deploy-backend.yml
+- test/portable-rehearsal.sh
+
+Legacy (PM2 era, not production anymore):
 - scripts/deploy.sh
 - nginx/ucup-edu-lib.conf
 
@@ -153,7 +178,25 @@ Frontend changes should normally consider:
 - production build
 - affected behavior
 
-Database changes should validate migrations and compatibility.
+Database changes should validate migrations on both SQLite and PostgreSQL.
+
+### Running tests locally
+
+`npm test` runs the whole suite. Most `*.pg.test.js` files use a stubbed Knex `pg` driver and need no server.
+
+Tests that need a real PostgreSQL (for example test/import-sqlite-to-pg.test.js) are skipped unless `IMPORT_TEST_PG_ADMIN_URL` is set. To run them like CI, start a throwaway PostgreSQL 17 on port 55432 and point the variable at it:
+
+```bash
+docker run --rm -d --name edulib-test-pg -e POSTGRES_PASSWORD=local-test-only \
+  -p 127.0.0.1:55432:5432 postgres:17-alpine
+IMPORT_TEST_PG_ADMIN_URL=postgres://postgres:local-test-only@127.0.0.1:55432/postgres \
+  JWT_SECRET=local-test-secret node --test --test-concurrency=1 test/*.test.js
+docker stop edulib-test-pg
+```
+
+Never point test variables at staging or production databases.
+
+Browser regression tests (Hero, Library, Reader) need Chrome/Chromium (`CHROME_BIN`) and `npm ci --prefix frontend`; they skip locally when unavailable and are required in CI.
 
 Deployment-related changes require extra caution.
 
@@ -172,7 +215,8 @@ Be especially careful with:
 - SSH configuration
 - Nginx configuration
 - TLS certificates
-- PM2 process changes
+- Docker Compose services, volumes and env files on the VPS
+- PostgreSQL backups and restores
 - DNS
 - Azure production configuration
 - Git history rewriting
@@ -187,7 +231,7 @@ The local development machine uses Linux Mint Cinnamon with 8 GB RAM.
 
 Keep local workflows lightweight.
 
-Avoid unnecessary Docker usage.
+Use Docker locally only when needed (for example the throwaway PostgreSQL above or test/portable-rehearsal.sh), and stop containers afterwards.
 
 Avoid launching many heavy services simultaneously.
 
@@ -205,32 +249,40 @@ remove temporary debugging artifacts,
 check for obvious regressions,
 and accurately report anything that remains unverified.
 
-## Infrastructure Migration — In Progress
+## Infrastructure Status
 
-The application is transitioning from SQLite/PM2
-to PostgreSQL/Docker Compose.
+The SQLite/PM2 → PostgreSQL/Docker Compose migration is done for production.
 
-Current production:
-- Legacy VPS
-- SQLite
-- Nginx + PM2
+Verified on the VPS (2026-12-16):
+- containers edulib-prod-nginx, edulib-prod-api, edulib-prod-postgres (PostgreSQL 17)
+- separate staging api, nginx and PostgreSQL
+- no PM2
 
-New staging:
-- Akamai Linode
-- Docker Compose
-- PostgreSQL 17
-- Isolated staging database
-
-Migration rules:
-- Preserve SQLite compatibility until cutover.
-- Use the feature branch for migration work.
+Rules that still apply:
 - Never run staging tests against production data.
-- Do not modify production DNS or deployment targets
-  without explicit authorization.
-- Verify database compatibility before migrating data.
-- Preserve backup and rollback capabilities.
+- Do not modify production DNS or deployment targets without explicit authorization.
+- Preserve backup and rollback capabilities (infra/README-portable.md).
+- The SQLite importer (scripts/import-sqlite-to-pg.js) was for the one-time cutover. Later VPS moves use PostgreSQL backup/restore, never a SQLite re-import.
 
-This section explicitly authorizes Docker and PostgreSQL
-development for the ongoing migration project and overrides
-conflicting legacy architecture restrictions only within
-this migration scope.
+## Roadmap
+
+Agreed priorities, in order. Do one phase at a time, each as its own focused change.
+
+1. Remove the Karier (career) page completely.
+   - delete the page, its route, navigation entries and code used only by it
+   - redirect `/karier` to `/library`
+   - keep `fields` and `sub_fields` data; they become Library categories and filters
+
+2. UI refresh.
+   - new logo as favicon
+   - browser tab title is just "Edulib"
+   - Inter for body text, Fraunces for headings
+   - the orange logo color becomes the primary color
+   - the navbar logo links to the landing page
+   - Library comes first in navigation
+
+3. Performance.
+   - caching with Cloudflare + Nginx for public read traffic
+   - load test target: 2000 concurrent readers
+   - then a hybrid Rust service (Axum + SQLx) for heavy public read endpoints (catalog, content detail, search), with Nginx splitting those routes to it
+   - Express stays the main API for auth, admin, upload and activity until decided otherwise

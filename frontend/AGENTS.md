@@ -40,6 +40,18 @@ Changes to frontend deployment should inspect the existing Azure Static Web Apps
 
 Do not replace the Azure deployment architecture merely for convenience.
 
+## Planned UI Work
+
+See the Roadmap in the root AGENTS.md. Frontend items:
+
+- remove the Karier page entirely and redirect `/karier` to `/library`; fields/sub_fields become Library categories and filters
+- new logo as favicon, tab title just "Edulib"
+- Inter for body text, Fraunces for headings
+- orange logo color as the primary color
+- navbar logo links to the landing page, Library first in navigation
+
+Do these as separate focused changes, not mixed into unrelated work.
+
 ## React Conventions
 
 Prefer functional components and existing project patterns.
