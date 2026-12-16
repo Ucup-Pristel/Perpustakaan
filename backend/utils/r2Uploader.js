@@ -79,6 +79,8 @@ async function uploadToR2(filePath, originalName, folder = 'uploads') {
       Body:        body,
       ContentType: mime,
       ContentLength: contentLength,
+      // Key sampul selalu unik (timestamp + random), jadi isinya tidak pernah berubah.
+      ...(folder === 'covers' && { CacheControl: 'public, max-age=31536000, immutable' }),
     }));
   } catch (err) {
     if (!body.destroyed) body.destroy();

@@ -178,7 +178,7 @@ unset ADMIN_PASSWORD
 ```
 
 Start the stack with `$DC up -d --wait`, verify `/api/ready` and the application,
-and complete the operational acceptance checklist in section 10. Subsequent
+and complete the operational acceptance checklist in section 11. Subsequent
 schema updates use the guarded release procedure in section 7.
 
 ### 4b. One-time SQLite import (legacy VPS to first Docker VPS)
@@ -289,7 +289,7 @@ If verify is killed hard (SIGKILL, host crash), drop the leftover `edulib_verify
 Old = current Docker VPS (`OLD`). New = fresh VPS (`NEW`).
 
 1. **Prepare NEW**: sections 1–3. Use the same approved commit, the same `JWT_SECRET`, R2 and Resend values, and new DB passwords. TLS option 3a.
-2. **Lower DNS TTL** of `api.edulib.id` to 300 s at least one old-TTL period before the cutover. Check for an `AAAA` record: this stack publishes IPv4 only (section 9).
+2. **Lower DNS TTL** of `api.edulib.id` to 300 s at least one old-TTL period before the cutover. Check for an `AAAA` record: this stack publishes IPv4 only (section 10).
 3. **Rehearse on NEW** with the latest verified backup copied from OLD (`scp`, then `sha256sum -c`). Run `$DC up -d postgres`, then `CONFIRM_RESTORE=edulib-prod/edulib … restore <file>`, then `$DC up -d`, then step 5 checks. This proves the procedure and timings without user impact.
 4. **Reset NEW for the final restore** (restore refuses a non-empty DB). On **NEW only**, after checking `hostname` and the IP:
    `$DC down` and then `sudo docker volume rm edulib-prod_pgdata`. This deletes NEW's rehearsal data only. It is irreversible, so confirm you are not on OLD.
@@ -344,7 +344,20 @@ EDULIB_API_IMAGE=edulib-api:t11-rehearsal test/portable-rehearsal.sh
 
 It creates and removes only the projects `edulib-t11-src`, `edulib-t11-dst` and `edulib-t11-imp`, plus a temp dir under `/tmp/opencode`. It binds only to `127.0.0.1:18480` and `127.0.0.1:18443`. It refuses to start if those projects already exist. Only one PostgreSQL runs at a time (about 1.5 GB RAM peak). It covers fresh init, no-migration-on-startup, guarded migrations, synthetic data, backup, verify, refused restores (no confirmation, wrong project, API running, tampered file, non-empty target), identical integrity reports, API reads and writes through TLS nginx, sequence continuation, network isolation, container recreation, database outage/recovery readiness, local certificate renewal with hostname/trust verification, proxy limits, secret hygiene, and the one-time SQLite import path. Real certificate authority issuance and production renewal scheduling remain separate operational checks.
 
-## 9. Known limits
+## 9. Public read cache
+
+Nginx caches `200` answers of `GET /api/contents*`, `/api/fields*`, `/api/subfields*` and `/api/search` for 60 seconds (`X-Cache-Status` shows `HIT`/`MISS`). Everything else goes straight to Express. `read_count` only counts detail requests that reach Express, so it is an approximation.
+
+Cloudflare does not cache JSON by default. After this config is live, add one Cache Rule (Caching -> Cache Rules):
+
+- **When:** hostname equals `api.edulib.id` AND method is `GET` AND the path starts with `/api/contents`, `/api/fields`, `/api/subfields` or `/api/search`
+- **Then:** Eligible for cache; Edge TTL = "Use cache-control header if present, bypass cache if not"; Browser TTL = respect origin
+
+Do not add the rule before the nginx config is deployed: the old responses carry per-origin CORS headers. Check with `curl -sI -X GET 'https://api.edulib.id/api/contents?limit=1' | grep -i cache` (expect `cf-cache-status: HIT` on the second call).
+
+Apply a config change with `$DC run --rm --no-deps nginx nginx -t && $DC up -d --force-recreate --no-deps nginx`. Testing or reloading inside the running container can still see the old file, because `git pull` replaces the bind-mounted inode.
+
+## 10. Known limits
 
 - **IPv6**: only IPv4 is published. If `api.edulib.id` has an `AAAA` record, remove it or enable Docker IPv6 before cutover.
 - **Single host**: PostgreSQL, API and proxy share one VPS. Recovery time = new VPS + restore (section 6). RPO = time since the last offsite backup (daily) unless you take a manual backup.
@@ -352,7 +365,7 @@ It creates and removes only the projects `edulib-t11-src`, `edulib-t11-dst` and 
 - `pg-portable.sh report` hashes each table in memory. That is fine at MVP size; revisit it above ~100 MB per table.
 - Never `docker compose down -v` this project, and never `docker system prune` or `docker volume prune` on the VPS.
 
-## 10. Operational acceptance before production cutover
+## 11. Operational acceptance before production cutover
 
 Repository validation does not authorize production changes. Record an owner,
 evidence and a go/no-go decision for each item below on the approved target.
