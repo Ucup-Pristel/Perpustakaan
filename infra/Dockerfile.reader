@@ -1,0 +1,12 @@
+# Build from repository root: docker build -f infra/Dockerfile.reader .
+# Public read service (rust/reader). Bases pinned by digest, like Dockerfile.api.
+FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
+WORKDIR /src
+COPY rust/reader ./
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+COPY --from=build /src/target/release/edulib-reader /usr/local/bin/edulib-reader
+USER nobody
+EXPOSE 3002
+CMD ["edulib-reader"]

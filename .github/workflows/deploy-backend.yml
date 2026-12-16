@@ -16,6 +16,7 @@ on:
       - 'scripts/**'
       - 'test/**'
       - 'infra/**'
+      - 'rust/**'
       - 'knexfile.js'
       - 'package.json'
       - 'package-lock.json'
@@ -30,6 +31,7 @@ on:
       - 'scripts/**'
       - 'test/**'
       - 'infra/**'
+      - 'rust/**'
       - 'knexfile.js'
       - 'package.json'
       - 'package-lock.json'
@@ -103,6 +105,15 @@ jobs:
             node --check "$f"
           done
 
+      - name: Rust reader (format, lint, test, build)
+        working-directory: rust/reader
+        run: |
+          rustup toolchain install 1.100 --profile minimal --component rustfmt,clippy
+          cargo +1.100 fmt --check
+          cargo +1.100 clippy --locked --all-targets -- -D warnings
+          cargo +1.100 test --locked
+          cargo +1.100 build --release --locked
+
       - name: Jalankan test
         # Same complete suite as npm test; avoid competing Chromium/PDF renders
         # and backend migration workers on the runner's limited CPU/memory.
@@ -111,6 +122,7 @@ jobs:
           CI: 'true'
           JWT_SECRET: ci-test-secret-not-used-in-production
           IMPORT_TEST_PG_ADMIN_URL: postgres://postgres:ci-synthetic-only@127.0.0.1:55432/postgres
+          READER_BIN: ${{ github.workspace }}/rust/reader/target/release/edulib-reader
 
       - name: Audit dependency production
         run: npm audit --omit=dev --audit-level=high
@@ -118,10 +130,14 @@ jobs:
       - name: Build local rehearsal image
         run: docker build -f infra/Dockerfile.api -t edulib-api:ci-rehearsal .
 
+      - name: Build local reader image
+        run: docker build -f infra/Dockerfile.reader -t edulib-reader:ci-rehearsal .
+
       - name: Rehearse isolated backup, restore and recovery
         run: bash test/portable-rehearsal.sh
         env:
           EDULIB_API_IMAGE: edulib-api:ci-rehearsal
+          EDULIB_READER_IMAGE: edulib-reader:ci-rehearsal
 
   deploy:
     needs: test

@@ -123,6 +123,46 @@ services:
       start_period: 20s
     logging: *logging
 
+  # Public catalog, detail and search (rust/reader). Optional: without it nginx
+  # sends these reads to `api`. Stop it to roll back: `$DC stop reader`.
+  reader:
+    image: ${EDULIB_READER_IMAGE:-edulib-reader:local}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.reader
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 1
+    mem_limit: 256m
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3002"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: ${APP_DB_NAME:?APP_DB_NAME is required}
+      DB_USER: ${APP_DB_USER:?APP_DB_USER is required}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:?R2_PUBLIC_URL is required}
+    expose:
+      - "3002"
+    networks:
+      - app
+      - database
+    healthcheck:
+      test: ["CMD", "edulib-reader", "healthcheck"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 5s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
   nginx:
     image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
     restart: unless-stopped
@@ -130,9 +170,10 @@ services:
     security_opt:
       - no-new-privileges:true
     cpus: 0.5
-    mem_limit: 128m
+    # 2000 TLS readers plus the 32 MB read cache filled 128 MB in the load test.
+    mem_limit: 256m
     tmpfs:
-      - /var/cache/nginx:rw,nosuid,size=64m
+      - /var/cache/nginx:rw,nosuid,size=128m
       - /var/run:rw,nosuid,size=8m
       - /tmp:rw,nosuid,size=8m
     ports:

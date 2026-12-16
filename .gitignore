@@ -39,3 +39,6 @@ Thumbs.db
 *.swp
 *.swo
 tmp/
+
+# Rust build output
+target/

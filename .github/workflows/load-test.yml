@@ -1,0 +1,44 @@
+name: Load test
+
+# Runs the production Compose stack and the load generator on the runner only.
+# It never contacts staging or production.
+on:
+  workflow_dispatch:
+    inputs:
+      readers:
+        description: Concurrent readers
+        default: '2000'
+      books:
+        description: Books in the synthetic catalog
+        default: '1000'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'test/load/**'
+      - '.github/workflows/load-test.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build API image
+        run: docker build -f infra/Dockerfile.api -t edulib-api:load .
+      - name: Build reader image
+        run: docker build -f infra/Dockerfile.reader -t edulib-reader:load .
+      - name: Run load test
+        env:
+          EDULIB_API_IMAGE: edulib-api:load
+          READERS: ${{ inputs.readers || '2000' }}
+          BOOKS: ${{ inputs.books || '1000' }}
+        run: |
+          set -o pipefail
+          test/load/run.sh | tee -a "$GITHUB_STEP_SUMMARY"

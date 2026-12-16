@@ -52,6 +52,46 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Public catalog, detail and search (rust/reader). Optional: without it nginx
+  # sends these reads to `api`. Stop it to roll back: `$DC stop reader`.
+  reader:
+    image: edulib-reader:staging
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.reader
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 1
+    mem_limit: 256m
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3002"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: ${STAGING_DB_NAME:?STAGING_DB_NAME is required}
+      DB_USER: ${STAGING_DB_USER:?STAGING_DB_USER is required}
+      DB_PASSWORD: ${STAGING_DB_PASSWORD:?STAGING_DB_PASSWORD is required}
+    expose:
+      - "3002"
+    networks:
+      - app
+      - database
+    healthcheck:
+      test: ["CMD", "edulib-reader", "healthcheck"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   nginx:
     image: nginx:1.29-alpine
     restart: unless-stopped
@@ -59,7 +99,7 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /var/cache/nginx:rw,nosuid,size=64m
+      - /var/cache/nginx:rw,nosuid,size=128m
       - /var/run:rw,nosuid,size=8m
       - /tmp:rw,nosuid,size=8m
     ports:

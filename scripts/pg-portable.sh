@@ -128,6 +128,7 @@ case "${1:-}" in
     FILE="${2:?usage: restore <file.sql.gz>}"
     [ "${CONFIRM_RESTORE:-}" = "$PROJECT/$DB" ] || die "refusing: set CONFIRM_RESTORE=$PROJECT/$DB"
     if running api; then die "refusing: stop api first ($PROJECT)"; fi
+    if running reader; then die "refusing: stop reader first ($PROJECT)"; fi
     check_file "$FILE"
     N="$(printf "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public';\n" | psql_in "$DB" admin)"
     [ "$N" = "0" ] || die "refusing: $PROJECT/$DB is not empty ($N relations). No merge/overwrite mode."
