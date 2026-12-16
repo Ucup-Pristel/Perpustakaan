@@ -288,6 +288,30 @@ B2="$(q "$DST" "SELECT id FROM contents WHERE title = 'Buku 2';")"
 [ "$(api '/api/contents/search?q=bUkU' | jget meta.total)" = 2 ] || fail "PostgreSQL case-insensitive search"
 ok "reads: /api/fields, /api/contents/$B1 from restored data"
 
+# Public read cache: second read is a HIT, one CORS answer for all origins,
+# no per-client counters; errors, writes and private routes are not cached.
+hdr() { api "$@" -D - -o /dev/null | tr -d '\r' | tr 'A-Z' 'a-z'; }
+api '/api/contents?limit=7' > /dev/null
+H="$(hdr '/api/contents?limit=7' -H 'Origin: https://www.edulib.id')"
+grep -x 'x-cache-status: hit' <<< "$H" > /dev/null || fail "public read not cached: $H"
+grep -x 'cache-control: public, max-age=30, s-maxage=60' <<< "$H" > /dev/null || fail "public cache-control: $H"
+[ "$(grep '^access-control-allow-origin:' <<< "$H")" = 'access-control-allow-origin: *' ] || fail "public CORS: $H"
+grep '^strict-transport-security:' <<< "$H" > /dev/null || fail "HSTS lost on cached route"
+grep -E '^(vary|ratelimit-[a-z]+):' <<< "$H" > /dev/null && fail "per-client headers on cached route: $H"
+ok "public read: cache HIT, shared CORS, no per-client headers"
+api /api/contents/999999 > /dev/null
+H="$(hdr /api/contents/999999)"
+grep -x 'x-cache-status: miss' <<< "$H" > /dev/null || fail "404 was cached: $H"
+grep '^cache-control:' <<< "$H" > /dev/null && fail "404 is cacheable by the CDN: $H"
+H="$(hdr /api/contents -X OPTIONS -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: POST')"
+grep '^access-control-allow-origin:' <<< "$H" > /dev/null && fail "preflight allowed foreign origin: $H"
+hdr /api/health | grep -E '^x-cache-status:' > /dev/null && fail "non-public route went through the cache"
+ok "404, preflight and non-public routes are not cached"
+r1="$(hdr /api/health -H 'CF-Connecting-IP: 203.0.113.1' | awk -F': ' '$1=="ratelimit-remaining"{print $2}')"
+r2="$(hdr /api/health -H 'CF-Connecting-IP: 203.0.113.2' | awk -F': ' '$1=="ratelimit-remaining"{print $2}')"
+[ -n "$r1" ] && [ -n "$r2" ] && [ "$r2" -lt "$r1" ] || fail "CF-Connecting-IP trusted from a non-Cloudflare peer ($r1 -> $r2)"
+ok "CF-Connecting-IP ignored from a non-Cloudflare peer"
+
 # Login with restored bcrypt hash, then writes; new ids must continue the sequences.
 TOKEN="$(api /api/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"admin@example.test\",\"password\":\"$ADMIN_PASSWORD\"}" | jget token)" || fail "login"
 ok "login with restored password hash"

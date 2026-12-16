@@ -63,6 +63,12 @@ for (const base of ['https://bucket.example', 'https://bucket.example/']) {
     assert.equal(url, `https://bucket.example/${commands[0].input.Key}`);
   });
 }
+test('covers are cached as immutable, PDFs are not', async () => {
+  await uploadToR2(file, 'cover.png', 'covers');
+  await uploadToR2(file, 'sample.pdf', 'pdfs');
+  assert.equal(commands[0].input.CacheControl, 'public, max-age=31536000, immutable');
+  assert.equal(commands[1].input.CacheControl, undefined);
+});
 test('skips empty URLs and foreign origins', async () => {
   for (const url of [null, undefined, '', '/', 'https://foreign.example/pdfs/a.pdf',
     'https://bucket.example.evil/pdfs/a.pdf', '//foreign.example/a.pdf', 'ftp://foreign.example/a.pdf']) {
