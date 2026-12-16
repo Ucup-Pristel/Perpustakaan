@@ -8,7 +8,7 @@ Frontend stays on Azure Static Web Apps (`edulib.id`, `www.edulib.id`). Media st
 
 | File | Purpose |
 | --- | --- |
-| `infra/compose.prod.yaml` | Production stack: `postgres` (private), `api` (private), `nginx` (only public ports 80/443) |
+| `infra/compose.prod.yaml` | Production stack: `postgres` (private), `api` (private), `reader` (private), `nginx` (only public ports 80/443) |
 | `infra/prod.env.example` | Env template (placeholders only). Real file: `/opt/edulib/prod.env`, mode 600 |
 | `infra/postgres/init-app-role.sh` | First-init only: creates least-privilege app role + DB |
 | `infra/nginx/prod.conf` | TLS proxy, ACME webroot, rate limits, 105 MB body limit, XFF replace |
@@ -40,7 +40,7 @@ A copy of the Docker volume is **not** a backup. Only a `pg_dump` file that pass
 
 ## 1. Fresh VPS setup
 
-Ubuntu 24.04 LTS, 4 vCPU / 8 GB. Compose limits: postgres 2 CPU / 2 GB, api 1.5 CPU / 768 MB, nginx 0.5 CPU / 128 MB. That leaves page cache and room for backups.
+Ubuntu 24.04 LTS, 4 vCPU / 8 GB. Compose limits: postgres 2 CPU / 2 GB, api 1.5 CPU / 768 MB, reader 1 CPU / 256 MB, nginx 0.5 CPU / 128 MB. That leaves page cache and room for backups.
 
 ```bash
 # Docker Engine + Compose plugin (official repository)
@@ -178,7 +178,7 @@ unset ADMIN_PASSWORD
 ```
 
 Start the stack with `$DC up -d --wait`, verify `/api/ready` and the application,
-and complete the operational acceptance checklist in section 11. Subsequent
+and complete the operational acceptance checklist in section 12. Subsequent
 schema updates use the guarded release procedure in section 7.
 
 ### 4b. One-time SQLite import (legacy VPS to first Docker VPS)
@@ -289,11 +289,11 @@ If verify is killed hard (SIGKILL, host crash), drop the leftover `edulib_verify
 Old = current Docker VPS (`OLD`). New = fresh VPS (`NEW`).
 
 1. **Prepare NEW**: sections 1–3. Use the same approved commit, the same `JWT_SECRET`, R2 and Resend values, and new DB passwords. TLS option 3a.
-2. **Lower DNS TTL** of `api.edulib.id` to 300 s at least one old-TTL period before the cutover. Check for an `AAAA` record: this stack publishes IPv4 only (section 10).
+2. **Lower DNS TTL** of `api.edulib.id` to 300 s at least one old-TTL period before the cutover. Check for an `AAAA` record: this stack publishes IPv4 only (section 11).
 3. **Rehearse on NEW** with the latest verified backup copied from OLD (`scp`, then `sha256sum -c`). Run `$DC up -d postgres`, then `CONFIRM_RESTORE=edulib-prod/edulib … restore <file>`, then `$DC up -d`, then step 5 checks. This proves the procedure and timings without user impact.
 4. **Reset NEW for the final restore** (restore refuses a non-empty DB). On **NEW only**, after checking `hostname` and the IP:
    `$DC down` and then `sudo docker volume rm edulib-prod_pgdata`. This deletes NEW's rehearsal data only. It is irreversible, so confirm you are not on OLD.
-5. **Announce the maintenance window** and **freeze writes on OLD**: `$DC stop api` (OLD). Nginx on OLD now returns 502, so nothing can write.
+5. **Announce the maintenance window** and **freeze writes on OLD**: `$DC stop api reader` (OLD). Nginx on OLD now returns 502, so nothing can write.
 6. **Final backup on OLD**: `… pg-portable.sh backup`, then `… verify <file>`, then `… report > /root/old.report`. Copy the dump, `.sha256` and `old.report` to NEW.
 7. **Final restore on NEW**: `sha256sum -c`, `$DC up -d postgres`, `CONFIRM_RESTORE=edulib-prod/edulib … restore <file>`, `… report > /root/new.report`, then `diff /root/old.report /root/new.report`. It must be empty (same tables, row counts, md5 of rows, sequence state, constraints).
 8. **Start NEW**: `$DC up -d` and `$DC ps` (all healthy). Run `migrate-prod.js status` and expect `pending: 0`.
@@ -357,7 +357,17 @@ Do not add the rule before the nginx config is deployed: the old responses carry
 
 Apply a config change with `$DC run --rm --no-deps nginx nginx -t && $DC up -d --force-recreate --no-deps nginx`. Testing or reloading inside the running container can still see the old file, because `git pull` replaces the bind-mounted inode.
 
-## 10. Known limits
+## 10. Rust read service
+
+`reader` (`rust/reader`, Axum + SQLx) answers `GET /api/contents`, `/api/contents/search`, `/api/contents/:id` and `/api/search` with the same JSON as Express. Express keeps every write and all other routes.
+
+- **Start:** `$DC build reader && $DC up -d --wait reader`. It needs no new variables in `prod.env` and no migration.
+- **Roll back:** `$DC stop reader`. Nginx sends the same routes back to Express by itself.
+- **Restore or write freeze:** stop `reader` together with `api`, because it also writes `contents.read_count` (batched, every 5 seconds).
+- **Search freshness:** `/api/search` uses an in-memory copy of the catalog for up to 15 seconds, on top of the cache in section 9.
+- **Changing a route or a synonym:** change Express and Rust together. `test/reader-parity.pg.test.js` compares both in CI.
+
+## 11. Known limits
 
 - **IPv6**: only IPv4 is published. If `api.edulib.id` has an `AAAA` record, remove it or enable Docker IPv6 before cutover.
 - **Single host**: PostgreSQL, API and proxy share one VPS. Recovery time = new VPS + restore (section 6). RPO = time since the last offsite backup (daily) unless you take a manual backup.
@@ -365,7 +375,7 @@ Apply a config change with `$DC run --rm --no-deps nginx nginx -t && $DC up -d -
 - `pg-portable.sh report` hashes each table in memory. That is fine at MVP size; revisit it above ~100 MB per table.
 - Never `docker compose down -v` this project, and never `docker system prune` or `docker volume prune` on the VPS.
 
-## 11. Operational acceptance before production cutover
+## 12. Operational acceptance before production cutover
 
 Repository validation does not authorize production changes. Record an owner,
 evidence and a go/no-go decision for each item below on the approved target.

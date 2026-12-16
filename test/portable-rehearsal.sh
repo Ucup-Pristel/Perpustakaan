@@ -7,6 +7,7 @@
 # Never touches other projects. Removes only its own projects/volumes/temp dir.
 #
 #   docker build -f infra/Dockerfile.api -t edulib-api:t11-rehearsal .
+#   docker build -f infra/Dockerfile.reader -t edulib-reader:t11-rehearsal .
 #   EDULIB_API_IMAGE=edulib-api:t11-rehearsal test/portable-rehearsal.sh
 set -Eeuo pipefail
 umask 077
@@ -18,6 +19,7 @@ IMP=edulib-t11-imp   # first Docker VPS: one-time SQLite import path
 HTTP_PORT="${REHEARSAL_HTTP_PORT:-18480}"
 HTTPS_PORT="${REHEARSAL_HTTPS_PORT:-18443}"
 IMAGE="${EDULIB_API_IMAGE:-edulib-api:t11-rehearsal}"
+READER_IMAGE="${EDULIB_READER_IMAGE:-edulib-reader:t11-rehearsal}"
 mkdir -p /tmp/opencode
 WORK="$(mktemp -d /tmp/opencode/edulib-rehearsal.XXXXXX)"
 export COMPOSE_FILE="$ROOT/infra/compose.prod.yaml"
@@ -56,6 +58,7 @@ for p in "$SRC" "$DST" "$IMP"; do
   [ -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$p")" ] || fail "volumes of $p already exist"
 done
 docker image inspect "$IMAGE" > /dev/null || fail "image $IMAGE missing; build infra/Dockerfile.api first"
+docker image inspect "$READER_IMAGE" > /dev/null || fail "image $READER_IMAGE missing; build infra/Dockerfile.reader first"
 trap cleanup EXIT
 
 # --- synthetic config: random secrets, fake external credentials, loopback ports ---
@@ -82,6 +85,7 @@ R2_PUBLIC_URL=https://r2.example.invalid
 TLS_DIR=$WORK/tls
 ACME_WEBROOT=$WORK/acme
 EDULIB_API_IMAGE=$IMAGE
+EDULIB_READER_IMAGE=$READER_IMAGE
 EDULIB_BIND=127.0.0.1
 EDULIB_HTTP_PORT=$HTTP_PORT
 EDULIB_HTTPS_PORT=$HTTPS_PORT
@@ -312,6 +316,22 @@ r2="$(hdr /api/health -H 'CF-Connecting-IP: 203.0.113.2' | awk -F': ' '$1=="rate
 [ -n "$r1" ] && [ -n "$r2" ] && [ "$r2" -lt "$r1" ] || fail "CF-Connecting-IP trusted from a non-Cloudflare peer ($r1 -> $r2)"
 ok "CF-Connecting-IP ignored from a non-Cloudflare peer"
 
+# Rust reader: optional, Express is the fallback. Only Express sends a CSP header.
+served_by() { if hdr "$1" | grep '^content-security-policy:' > /dev/null; then echo express; else echo reader; fi; }
+[ "$(served_by '/api/contents?limit=11')" = express ] || fail "reads without reader are not served by Express"
+EXPRESS_BODY="$(api '/api/contents?limit=11')"
+dc "$DST" up -d --wait --no-build reader > /dev/null || fail "reader"
+sleep 11 # nginx re-resolves names every 10s
+[ "$(served_by '/api/contents?limit=12')" = reader ] || fail "catalog not routed to the reader"
+[ "$(served_by '/api/search?q=buku')" = reader ] || fail "search not routed to the reader"
+[ "$(served_by '/api/fields?_=1')" = express ] || fail "fields left Express"
+[ "$(api '/api/contents?limit=12' | jget data)" = "$(jget data <<< "$EXPRESS_BODY")" ] || fail "reader and Express disagree"
+[ "$(code -X POST "https://127.0.0.1:$HTTPS_PORT/api/contents")" = 403 ] || fail "writes did not reach Express auth"
+dc "$DST" stop reader > /dev/null || fail "stop reader"
+[ "$(served_by '/api/contents?limit=13')" = express ] && [ "$(code "https://127.0.0.1:$HTTPS_PORT/api/contents?limit=14")" = 200 ] || fail "no fallback to Express"
+dc "$DST" up -d --wait --no-build reader > /dev/null || fail "restart reader"
+ok "reader serves catalog and search, writes stay on Express, Express takes over when the reader stops"
+
 # Login with restored bcrypt hash, then writes; new ids must continue the sequences.
 TOKEN="$(api /api/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"admin@example.test\",\"password\":\"$ADMIN_PASSWORD\"}" | jget token)" || fail "login"
 ok "login with restored password hash"
@@ -328,7 +348,7 @@ api /api/activity/reading-progress -H "Authorization: Bearer $TOKEN" -H 'Content
 ok "writes: register id=$NEW_USER, note id=$NOTE (sequences continue), progress round-trip"
 
 # ---------------- 9. Network isolation ----------------
-for s in postgres api; do
+for s in postgres api reader; do
   [ "$(docker port "$(dc "$DST" ps -q "$s")" | wc -l)" = 0 ] || fail "$s has published ports"
 done
 [ "$(docker network inspect "${DST}_database" -f '{{.Internal}}')" = true ] || fail "database network not internal"

@@ -4,6 +4,7 @@
 # books. It only ever targets the stack it starts itself on loopback.
 #
 #   docker build -f infra/Dockerfile.api -t edulib-api:load .
+#   docker build -f infra/Dockerfile.reader -t edulib-reader:load .
 #   EDULIB_API_IMAGE=edulib-api:load test/load/run.sh
 set -Eeuo pipefail
 umask 077
@@ -44,6 +45,7 @@ R2_PUBLIC_URL=https://r2.example.invalid
 TLS_DIR=$WORK/tls
 ACME_WEBROOT=$WORK/acme
 EDULIB_API_IMAGE=$IMAGE
+EDULIB_READER_IMAGE=${EDULIB_READER_IMAGE:-edulib-reader:load}
 EDULIB_BIND=127.0.0.1
 EDULIB_HTTP_PORT=18542
 EDULIB_HTTPS_PORT=$PORT
@@ -82,9 +84,18 @@ left() { curl -sk -D - -o /dev/null -H "CF-Connecting-IP: $1" "https://127.0.0.1
 a="$(left 10.9.9.1)"; b="$(left 10.9.9.2)"
 [ -n "$a" ] && [ "$a" = "$b" ] || { echo "simulated readers share one rate limit ($a, $b)" >&2; exit 1; }
 
-for mode in uncached cached; do
+for run in express/uncached express/cached reader/uncached reader/cached; do
+  stack="${run%/*}"; mode="${run#*/}"
+  if [ "$run" = reader/uncached ]; then
+    dc up -d --wait --no-build reader >/dev/null
+    sleep 11 # nginx re-resolves names every 10s
+    # Only Express sends a CSP header.
+    if curl -sk -D - -o /dev/null "https://127.0.0.1:$PORT/api/contents?limit=1&_=check" | grep -qi '^content-security-policy:'; then
+      echo "catalog is not served by the reader" >&2; exit 1
+    fi
+  fi
   docker run --rm --network host --ulimit nofile=65535:65535 -v "$ROOT/test/load/readers.js:/readers.js:ro" \
-    -e BASE_URL="https://127.0.0.1:$PORT" -e READERS="$READERS" -e BOOKS="$BOOKS" -e MODE="$mode" \
+    -e BASE_URL="https://127.0.0.1:$PORT" -e READERS="$READERS" -e BOOKS="$BOOKS" -e MODE="$mode" -e STACK="$stack" \
     "$K6" run --quiet --no-usage-report /readers.js > "$WORK/$mode.md" 2> "$WORK/$mode.err" &
   k6=$!
   sleep 120

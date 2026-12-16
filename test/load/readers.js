@@ -61,7 +61,7 @@ export function handleSummary({ metrics }) {
   const reqs = metrics.http_reqs.values;
   return {
     stdout: [
-      `### ${CACHED ? 'With nginx cache' : 'Without cache (every request reaches the API)'}`,
+      `### ${__ENV.STACK === 'reader' ? 'Rust reader' : 'Express only'}: ${CACHED ? 'with nginx cache' : 'without cache (every request reaches the API)'}`,
       '',
       `${READERS} readers, ${BOOKS} books, ${reqs.count} requests, ${Math.round(reqs.rate)} requests/s`,
       '',

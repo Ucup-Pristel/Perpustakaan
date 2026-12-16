@@ -47,6 +47,7 @@ Authentication:
 
 Search:
 - `GET /api/search` (used by the frontend): Fuse.js + queryParser synonym expansion, in backend/server.js
+- rust/reader ports the catalog, detail and both search routes; change a route in both places (test/reader-parity.pg.test.js compares them)
 - `GET /api/contents/search`: Knex `whereILike` (ILIKE on PostgreSQL, LIKE on SQLite)
 
 Production frontend:
@@ -60,6 +61,7 @@ Production API:
 - Docker Compose project `edulib-prod` (infra/compose.prod.yaml):
   - `edulib-prod-nginx` (nginx 1.29, the only public entry, ports 80/443, TLS)
   - `edulib-prod-api` (Express, port 3000 inside the private network only)
+  - `edulib-prod-reader` (Rust read service in rust/reader, port 3002 inside the private network only; optional, Express is the fallback)
   - `edulib-prod-postgres` (PostgreSQL 17, private network only, no published port)
 - Let's Encrypt via certbot webroot + infra/certbot-deploy-hook.sh
 - No PM2 on the production VPS
