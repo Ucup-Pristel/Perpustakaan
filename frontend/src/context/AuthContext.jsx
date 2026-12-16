@@ -44,16 +44,29 @@ export function AuthProvider({ children }) {
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
-  const login = useCallback(async (email, password) => {
-    const json = await apiFetch('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    })
+  const startSession = useCallback((json) => {
     localStorage.setItem('token', json.token)
     localStorage.setItem('user', JSON.stringify(json.data))
     setAuth({ token: json.token, user: json.data })
     return json.data
   }, [])
+
+  const login = useCallback(async (email, password) => {
+    const json = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
+    return startSession(json)
+  }, [startSession])
+
+  // credential = ID token dari tombol Google; backend yang memverifikasi.
+  const loginWithGoogle = useCallback(async (credential) => {
+    const json = await apiFetch('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    })
+    return startSession(json)
+  }, [startSession])
 
   const register = useCallback(async (email, password, full_name) => {
     const json = await apiFetch('/api/auth/register', {
@@ -67,6 +80,7 @@ export function AuthProvider({ children }) {
     user,
     token,
     login,
+    loginWithGoogle,
     register,
     logout,
     isAuthenticated: Boolean(token),

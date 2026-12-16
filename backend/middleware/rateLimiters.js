@@ -30,11 +30,15 @@ const authLimiter = makeLimiter(15 * 60 * 1000, 5, 'Terlalu banyak percobaan log
 const registerLimiter = makeLimiter(60 * 60 * 1000, 10, 'Terlalu banyak pendaftaran dari jaringan ini, coba lagi nanti.');
 const forgotPasswordLimiter = makeLimiter(60 * 60 * 1000, 5, 'Terlalu banyak permintaan reset password, coba lagi nanti.');
 const resetPasswordLimiter = makeLimiter(60 * 60 * 1000, 10, 'Terlalu banyak percobaan reset password, coba lagi nanti.');
+// Login Google: verifikasi token murah dan tidak bisa menebak password, jadi
+// batasnya lebih longgar dari authLimiter tetapi tetap ada.
+const googleLimiter = makeLimiter(15 * 60 * 1000, 30, 'Terlalu banyak percobaan login, coba lagi nanti.');
 const uploadLimiter = makeLimiter(60 * 60 * 1000, 10, 'Batas upload tercapai, coba lagi nanti.');
 
 module.exports = {
   globalLimiter,
   authLimiter,
+  googleLimiter,
   registerLimiter,
   forgotPasswordLimiter,
   resetPasswordLimiter,

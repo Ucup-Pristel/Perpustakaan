@@ -23,7 +23,7 @@ COPY backend ./backend
 COPY database/migrations ./database/migrations
 COPY knexfile.js ./knexfile.js
 # One-shot ops scripts, dijalankan manual via `compose run --rm` (tidak pernah saat startup).
-COPY scripts/migrate-staging.js scripts/migrate-prod.js scripts/create-admin.js scripts/import-sqlite-to-pg.js ./scripts/
+COPY scripts/migrate-staging.js scripts/migrate-prod.js scripts/create-admin.js scripts/import-sqlite-to-pg.js scripts/rewrite-media-urls.js ./scripts/
 COPY package.json ./package.json
 
 # Siapkan mount point upload sementara

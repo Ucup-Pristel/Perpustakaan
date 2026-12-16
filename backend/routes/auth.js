@@ -2,6 +2,7 @@
  * ucup-edu-lib :: Auth Routes (Member/Siswa)
  * POST /api/auth/register
  * POST /api/auth/login
+ * POST /api/auth/google
  */
 
 const router = require('express').Router();
@@ -11,11 +12,13 @@ const jwt = require('jsonwebtoken');
 const db = require('../models/db');
 const {
   authLimiter,
+  googleLimiter,
   registerLimiter,
   forgotPasswordLimiter,
   resetPasswordLimiter,
 } = require('../middleware/rateLimiters');
 const { getPasswordResetConfig, sendPasswordResetEmail } = require('../utils/mailer');
+const googleAuth = require('../utils/googleAuth');
 
 const SECRET = () => process.env.JWT_SECRET;
 const SALT_ROUNDS = 10;
@@ -251,16 +254,99 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ status: 'error', message: 'Email atau password salah' });
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, sv: user.session_version ?? 0 },
-      SECRET(),
-      { expiresIn: '7d' }
-    );
-
-    const { password_hash: _, session_version: __, ...profile } = user;
-    res.json({ status: 'success', token, data: profile });
+    res.json(sessionResponse(user));
   } catch (err) {
     console.error('[login]', err);
+    res.status(500).json({ status: 'error', message: 'Gagal login' });
+  }
+});
+
+// Token sesi dan profil yang aman dikirim ke browser.
+function sessionResponse(user) {
+  const token = jwt.sign(
+    { id: user.id, email: user.email, role: user.role, sv: user.session_version ?? 0 },
+    SECRET(),
+    { expiresIn: '7d' }
+  );
+  const { password_hash: _, session_version: __, google_sub: ___, ...profile } = user;
+  return { status: 'success', token, data: profile };
+}
+
+// Hash dari password acak yang tidak pernah diketahui siapa pun.
+const unusablePasswordHash = () => bcrypt.hash(crypto.randomBytes(32).toString('base64url'), SALT_ROUNDS);
+
+// POST /api/auth/google — body: { credential } (ID token dari Google Identity Services)
+//
+// Urutan pencarian akun:
+//  1. google_sub sama -> login.
+//  2. email sama (akun email/password lama) -> ditautkan ke akun Google ini.
+//     Pendaftaran email/password tidak membuktikan kepemilikan email, jadi
+//     password lama dimatikan dan semua sesi lama dicabut. Tanpa ini, orang yang
+//     lebih dulu mendaftar memakai email korban bisa tetap masuk ke akun yang
+//     kemudian dipakai korban. Pemilik asli bisa memasang password baru lewat
+//     "Lupa password", yang memang membuktikan kepemilikan email.
+//  3. belum ada -> akun member baru.
+router.post('/google', googleLimiter, async (req, res) => {
+  if (!SECRET() || !googleAuth.getClientId()) {
+    console.error('[google-login] JWT_SECRET atau GOOGLE_CLIENT_ID belum diset');
+    return res.status(503).json({ status: 'error', message: 'Login Google belum tersedia' });
+  }
+
+  const credential = str(req.body?.credential);
+  if (!credential || credential.length > 4096) {
+    return res.status(400).json({ status: 'error', message: 'Token Google tidak valid' });
+  }
+
+  let identity;
+  try {
+    identity = await googleAuth.verifyGoogleIdToken(credential);
+  } catch (err) {
+    console.warn('[google-login] token ditolak:', err.code || err.message);
+    return res.status(401).json({ status: 'error', message: 'Login Google gagal, coba lagi' });
+  }
+
+  const sub = typeof identity?.sub === 'string' ? identity.sub : '';
+  const email = str(identity?.email).toLowerCase();
+  if (!sub || !email || !EMAIL_RE.test(email) || !identity.emailVerified) {
+    return res.status(401).json({ status: 'error', message: 'Akun Google ini belum memiliki email terverifikasi' });
+  }
+
+  try {
+    let user = await db('users').where({ google_sub: sub }).first();
+
+    if (!user) {
+      const existing = await db('users').where({ email }).first();
+      if (existing) {
+        if (existing.google_sub && existing.google_sub !== sub) {
+          return res.status(409).json({ status: 'error', message: 'Email ini sudah tertaut ke akun Google lain' });
+        }
+        const passwordHash = await unusablePasswordHash();
+        const linked = await db('users')
+          .where({ id: existing.id })
+          .whereNull('google_sub')
+          .update({
+            google_sub: sub,
+            password_hash: passwordHash,
+            session_version: db.raw('?? + 1', ['session_version']),
+          });
+        if (linked !== 1 && existing.google_sub !== sub) {
+          return res.status(409).json({ status: 'error', message: 'Gagal menautkan akun, coba lagi' });
+        }
+      } else {
+        const fullName = str(identity.name).slice(0, 255) || email.split('@')[0];
+        await db('users')
+          .insert({ email, password_hash: await unusablePasswordHash(), full_name: fullName, google_sub: sub })
+          .onConflict('email').ignore();
+      }
+      user = await db('users').where({ google_sub: sub }).first();
+      if (!user) {
+        return res.status(409).json({ status: 'error', message: 'Gagal membuat akun, coba lagi' });
+      }
+    }
+
+    res.json(sessionResponse(user));
+  } catch (err) {
+    console.error('[google-login]', err.code || err.name);
     res.status(500).json({ status: 'error', message: 'Gagal login' });
   }
 });

@@ -29,6 +29,7 @@ services:
       DB_PASSWORD: ${STAGING_DB_PASSWORD:?STAGING_DB_PASSWORD is required}
       JWT_SECRET: ${STAGING_JWT_SECRET:?STAGING_JWT_SECRET is required}
       FRONTEND_URL: ${STAGING_FRONTEND_URL:-https://edulib.id,https://www.edulib.id}
+      GOOGLE_CLIENT_ID: ${STAGING_GOOGLE_CLIENT_ID:-}
       # Deliberately NO Resend/R2 credentials on initial staging.
       # Keep write-capable production integrations disabled until tested.
     expose:
