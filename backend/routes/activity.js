@@ -19,17 +19,23 @@ async function saveProgress(req, res) {
     if (!content_id || !last_page) {
       return res.status(400).json({ status: 'error', message: 'content_id dan last_page harus bilangan bulat ≥ 1' });
     }
+    // EPUB: lokasi CFI di `position`, last_page = persen 1-100. PDF: tidak dikirim.
+    const rawPosition = req.body.position;
+    if (rawPosition !== undefined && rawPosition !== null && (typeof rawPosition !== 'string' || rawPosition.length > 1000)) {
+      return res.status(400).json({ status: 'error', message: 'position harus teks maksimal 1000 karakter' });
+    }
+    const position = rawPosition || null;
     if (!await db('contents').where('id', content_id).first('id')) {
       return res.status(404).json({ status: 'error', message: 'Konten tidak ditemukan' });
     }
 
     const updated_at = new Date().toISOString();
     await db('reading_progress')
-      .insert({ user_id: req.user.id, content_id, last_page, updated_at })
+      .insert({ user_id: req.user.id, content_id, last_page, position, updated_at })
       .onConflict(['user_id', 'content_id'])
-      .merge({ last_page, updated_at });
+      .merge({ last_page, position, updated_at });
 
-    res.json({ status: 'success', data: { user_id: req.user.id, content_id, last_page, updated_at } });
+    res.json({ status: 'success', data: { user_id: req.user.id, content_id, last_page, position, updated_at } });
   } catch (err) {
     console.error('[reading-progress:post]', err);
     res.status(500).json({ status: 'error', message: 'Gagal menyimpan progress' });
@@ -43,7 +49,7 @@ async function getProgress(req, res) {
 
     const progress = await db('reading_progress').where({ user_id: req.user.id, content_id }).first();
     const last_page = progress?.last_page || 1;
-    res.json({ status: 'success', data: { user_id: req.user.id, content_id, last_page, last_page_read: last_page, updated_at: progress?.updated_at || null } });
+    res.json({ status: 'success', data: { user_id: req.user.id, content_id, last_page, last_page_read: last_page, position: progress?.position || null, updated_at: progress?.updated_at || null } });
   } catch (err) {
     console.error('[reading-progress:get]', err);
     res.status(500).json({ status: 'error', message: 'Gagal mengambil progress' });

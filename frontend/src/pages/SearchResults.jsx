@@ -6,7 +6,7 @@ import { apiFetch } from '../lib/api'
 function BookCard({ item }) {
   // Reader hanya sanggup membuka PDF yang punya file_url. Dulu setiap kartu
   // menaut ke /read/:id, jadi ebook tanpa file dibuka lalu langsung error.
-  const readable = item.content_type === 'pdf' && item.file_url
+  const readable = ['pdf', 'epub'].includes(item.content_type) && item.file_url
   const cardClass = 'group flex flex-col rounded-2xl border border-amber-100 bg-white shadow-sm overflow-hidden transition'
 
   const body = (

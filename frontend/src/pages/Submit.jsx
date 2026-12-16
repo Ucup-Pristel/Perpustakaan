@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, Send } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
+import { BOOK_FILE_ACCEPT, bookFileField } from '../lib/bookFile'
 import { licenseLabel } from '../lib/licenses'
 import { useSubFields } from '../lib/useSubFields'
 import BookMetaFields from '../components/BookMetaFields'
 
-const INIT = { title: '', author: '', description: '', sub_field_id: '', language: 'id', license: '', source_name: '', source_url: '' }
+const INIT = { kind: 'book', title: '', author: '', description: '', sub_field_id: '', language: 'id', license: '', source_name: '', source_url: '', doi: '', publication: '' }
 const STATUS = {
   pending: { label: 'Menunggu review', className: 'bg-amber-100 text-amber-800' },
   approved: { label: 'Disetujui', className: 'bg-green-100 text-green-800' },
@@ -44,12 +45,12 @@ export default function Submit() {
   async function handleSubmit(e) {
     e.preventDefault()
     setMessage(null)
-    if (!pdfFile) return setMessage({ type: 'err', text: 'Pilih file PDF.' })
+    if (!pdfFile) return setMessage({ type: 'err', text: 'Pilih file PDF atau EPUB.' })
     if (!form.title.trim()) return setMessage({ type: 'err', text: 'Judul diperlukan.' })
     if (!form.license) return setMessage({ type: 'err', text: 'Pilih lisensi. Hanya buku yang legal dibagikan yang bisa diterima.' })
 
     const fd = new FormData()
-    fd.append('pdf', pdfFile)
+    fd.append(bookFileField(pdfFile), pdfFile)
     if (coverFile) fd.append('cover', coverFile)
     Object.entries(form).forEach(([k, v]) => { if (v) fd.append(k, v) })
     setSending(true)
@@ -84,8 +85,8 @@ export default function Submit() {
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 rounded-2xl border border-amber-100 bg-white p-6 shadow-sm sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-amber-800">File PDF <span className="text-red-500">*</span></label>
-          <input ref={pdfRef} type="file" accept=".pdf" onChange={e => setPdfFile(e.target.files[0] || null)} className={fileInputClass} />
+          <label className="mb-1 block text-xs font-semibold text-amber-800">File PDF / EPUB <span className="text-red-500">*</span></label>
+          <input ref={pdfRef} type="file" accept={BOOK_FILE_ACCEPT} onChange={e => setPdfFile(e.target.files[0] || null)} className={fileInputClass} />
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold text-amber-800">Sampul <span className="font-normal text-gray-400">(opsional, JPG/PNG)</span></label>

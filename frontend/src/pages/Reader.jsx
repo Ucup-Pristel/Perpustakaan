@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Document, Page, pdfjs } from 'react-pdf'
@@ -13,6 +13,9 @@ import { useAuth } from '../context/AuthContext'
 import { useUserLibrary } from '../context/UserLibraryContext'
 import { apiFetch } from '../lib/api'
 import { licenseLabel } from '../lib/licenses'
+
+// epub.js hanya diunduh saat membuka EPUB.
+const EpubView = lazy(() => import('../components/EpubView'))
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -237,6 +240,10 @@ function ReaderSession({ cid, token }) {
   const library = useUserLibrary()
   const [content, setContent] = useState(null)
   const [pageNumber, setPageNumber] = useState(1)
+  // EPUB: posisi (CFI) dan persen dari EpubView; posisi tersimpan untuk dibuka lagi.
+  const [epubAt, setEpubAt] = useState(null)
+  const [epubStart, setEpubStart] = useState({ percent: 0, cfi: null })
+  const savedEpubCfi = useRef(null)
   // Rasio tinggi/lebar tiap halaman. Yang belum terukur memakai estimasi dari
   // halaman tersimpan; diganti nilai asli saat halaman itu didekati.
   const [pageRatios, setPageRatios] = useState([])
@@ -359,8 +366,13 @@ function ReaderSession({ cid, token }) {
             ? apiFetch(`/api/activity/reading-progress/${cid}`, { token, signal: controller.signal }).catch(() => null)
             : Promise.resolve(null),
         ])
-        if (!contentJson.data.file_url || contentJson.data.content_type !== 'pdf') throw new Error('Konten ini belum memiliki file PDF')
+        if (!contentJson.data.file_url || !['pdf', 'epub'].includes(contentJson.data.content_type)) throw new Error('Konten ini belum memiliki file PDF atau EPUB')
         if (cancelled) return
+        const start = progressJson?.data?.updated_at
+          ? { percent: Number(progressJson.data.last_page_read) || 0, cfi: progressJson.data.position || null }
+          : { percent: 0, cfi: null }
+        savedEpubCfi.current = start.cfi
+        setEpubStart(start)
         const saved = Math.max(1, Number(progressJson?.data?.last_page_read) || 1)
         restoredPage.current = saved
         setContent(contentJson.data)
@@ -417,6 +429,31 @@ function ReaderSession({ cid, token }) {
     const timer = window.setTimeout(() => saveProgress(pageNumber), 600)
     return () => window.clearTimeout(timer)
   }, [numPages, pageNumber, savedPage, saveProgress, token])
+
+  // EPUB: simpan persen + CFI, tidak lebih sering dari sekali per detik.
+  useEffect(() => {
+    if (!token || !epubAt || epubAt.cfi === savedEpubCfi.current) return
+    const timer = window.setTimeout(async () => {
+      setSaving(true)
+      setSaveMsg('')
+      try {
+        await apiFetch('/api/activity/reading-progress', {
+          method: 'POST',
+          token,
+          body: JSON.stringify({ content_id: cid, last_page: epubAt.percent, position: epubAt.cfi }),
+        })
+        savedEpubCfi.current = epubAt.cfi
+        setSaveMsg('ok')
+        window.setTimeout(() => setSaveMsg(''), 2000)
+      } catch {
+        setSaveMsg('err')
+      } finally {
+        setSaving(false)
+      }
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [cid, epubAt, token])
+  const onEpubRelocated = useCallback((percent, cfi) => setEpubAt({ percent, cfi }), [])
 
   // Daftar "Baru saja dibaca" dan "Lanjutkan dari hal. X" diperbarui saat
   // pembaca keluar dari buku ini.
@@ -620,7 +657,8 @@ function ReaderSession({ cid, token }) {
     else document.documentElement.requestFullscreen?.().catch(() => {})
   }
 
-  const progressPct = numPages ? Math.round((pageNumber / numPages) * 100) : 0
+  const isEpub = content?.content_type === 'epub'
+  const progressPct = isEpub ? (epubAt?.percent ?? epubStart.percent) : numPages ? Math.round((pageNumber / numPages) * 100) : 0
   const favorite = library.isFavorite(cid)
   const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled
   const toolButton = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-amber-700 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-clay'
@@ -653,16 +691,18 @@ function ReaderSession({ cid, token }) {
           {saving && <Loader2 size={14} className="animate-spin text-amber-500" />}
           {saveMsg === 'ok' && <CheckCircle2 size={14} className="text-green-500" />}
           {saveMsg === 'err' && <AlertCircle size={14} className="text-red-500" />}
-          <span className="hidden text-xs text-amber-600 sm:block">Hal. {pageNumber}/{numPages || '-'}</span>
+          {!isEpub && <span className="hidden text-xs text-amber-600 sm:block">Hal. {pageNumber}/{numPages || '-'}</span>}
           <div className="hidden h-2 w-20 overflow-hidden rounded-full bg-amber-100 md:block"><div className="h-full rounded-full bg-amber-500" style={{ width: `${progressPct}%` }} /></div>
           <span className="w-8 text-right text-xs font-medium text-amber-700">{progressPct}%</span>
         </div>
         <button type="button" onClick={toggleFavorite} className={toolButton} title={!token ? 'Login untuk menyimpan favorit' : favorite ? 'Hapus dari favorit' : 'Tambah ke favorit'} aria-pressed={favorite}>
           <Heart size={18} className={favorite ? 'fill-current text-clay' : ''} />
         </button>
-        <button type="button" onClick={() => setSidebarOpen(open => !open)} className={toolButton} title={sidebarOpen ? 'Tutup panel catatan' : 'Buka panel catatan'} aria-pressed={sidebarOpen}>
-          <StickyNote size={18} />
-        </button>
+        {!isEpub && (
+          <button type="button" onClick={() => setSidebarOpen(open => !open)} className={toolButton} title={sidebarOpen ? 'Tutup panel catatan' : 'Buka panel catatan'} aria-pressed={sidebarOpen}>
+            <StickyNote size={18} />
+          </button>
+        )}
         {canFullscreen && (
           <button type="button" onClick={toggleFullscreen} className={toolButton} title={fullscreen ? 'Keluar dari layar penuh' : 'Layar penuh'}>
             {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
@@ -678,7 +718,12 @@ function ReaderSession({ cid, token }) {
       <main className={`px-3 pb-10 pt-14 transition-[padding] duration-300 sm:px-6 ${sidebarOpen ? 'md:pr-[22rem]' : ''}`}>
         {loading && <div className="flex justify-center pt-20"><Loader2 className="animate-spin text-amber-600" /></div>}
         {error && <div className="mx-auto max-w-2xl rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</div>}
-        {!loading && !error && content && (
+        {!loading && !error && isEpub && (
+          <Suspense fallback={<div className="flex justify-center py-20"><Loader2 className="animate-spin text-amber-600" /></div>}>
+            <EpubView url={content.file_url} initialCfi={epubStart.cfi} onRelocated={onEpubRelocated} />
+          </Suspense>
+        )}
+        {!loading && !error && content && !isEpub && (
           <Document suspense={false} file={content.file_url} onLoadSuccess={onDocumentLoadSuccess} loading={<div className="flex justify-center py-20"><Loader2 className="animate-spin text-amber-600" /></div>} error={<p className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">PDF gagal dimuat. Pastikan file dapat diakses dari browser.</p>}>
             <div ref={documentRef} className="mx-auto flex w-full max-w-5xl flex-col gap-2">
               {!ready && <div className="flex justify-center py-20"><Loader2 className="animate-spin text-amber-600" /></div>}
@@ -697,6 +742,13 @@ function ReaderSession({ cid, token }) {
               ))}
             </div>
           </Document>
+        )}
+        {!loading && !error && content?.kind === 'journal' && (content.publication || content.doi) && (
+          <p className="mx-auto mt-6 max-w-5xl text-center text-xs text-gray-500">
+            {content.publication}
+            {content.publication && content.doi && ' · '}
+            {content.doi && <a href={`https://doi.org/${encodeURI(content.doi)}`} target="_blank" rel="noreferrer noopener" className="text-amber-700 hover:underline">DOI {content.doi}</a>}
+          </p>
         )}
         {!loading && !error && content && (content.license || content.source_name || content.source_url) && (
           <p className="mx-auto mt-6 max-w-5xl text-center text-xs text-gray-500">

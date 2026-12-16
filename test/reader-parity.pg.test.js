@@ -78,7 +78,6 @@ test('reader answers exactly like Express', { skip, timeout: 120000 }, async (t)
     title: `${TITLES[n % TITLES.length]}${n % 3 ? ` ${n}` : ''}`,
     author: n % 4 ? `Budi ${n % 9}` : null,
     description: [null, '', ' ', 'Buku "pengantar"\nuntuk pemula\u0001', 'Contoh kasus dan latihan'][n % 5],
-    content_type: 'pdf',
     source_url: n % 2 ? 'https://sumber.example/a' : null,
     file_url: [null, '', '/pdfs/a b.pdf', 'https://cdn.example/x.pdf'][n % 4],
     cover_url: [null, 'covers/a.png', 'http://cdn.example/x.png'][n % 3],
@@ -89,6 +88,10 @@ test('reader answers exactly like Express', { skip, timeout: 120000 }, async (t)
     updated_at: n % 2 ? null : '2026-09-12T00:30:55Z',
     license: [null, 'CC-BY', 'public-domain'][n % 3],
     source_name: n % 5 ? null : 'Proyek Gutenberg',
+    kind: n % 4 ? 'book' : 'journal',
+    doi: n % 4 ? null : `10.5555/edulib.${n}`,
+    publication: n % 4 ? null : 'Jurnal Uji',
+    content_type: n % 7 ? 'pdf' : 'epub',
   })));
   await db.raw('ANALYZE');
 
@@ -124,7 +127,8 @@ test('reader answers exactly like Express', { skip, timeout: 120000 }, async (t)
   await t.test('/api/contents', async () => {
     for (const qs of ['', '/', '?page=2', '?page=2&limit=7', '?limit=100', '?limit=101', '?limit=0', '?limit=-1', '?limit=1.5', '?limit=', '?limit=%2007%20',
       '?page=0', '?page=100000', '?page=100001', '?page=1&page=2', '?page[]=1', '?page=abc', '?page=99999999999999999999',
-      '?field_id=1', '?field_id=2&limit=5&page=2', '?field_id=999', '?field_id=0', '?field_id=', '?field_id=x', '?limit=3&_=1']) await compare(`/api/contents${qs}`);
+      '?field_id=1', '?field_id=2&limit=5&page=2', '?field_id=999', '?field_id=0', '?field_id=', '?field_id=x', '?limit=3&_=1',
+      '?kind=journal', '?kind=book&limit=5&page=2', '?kind=', '?kind=x', '?kind=journal&kind=book', '?kind[]=book', '?field_id=2&kind=journal', '?field_id=1&kind=x']) await compare(`/api/contents${qs}`);
   });
   await t.test('/api/contents/search', async () => {
     for (const q of QUERIES) await compare(`/api/contents/search?q=${encodeURIComponent(q)}`);

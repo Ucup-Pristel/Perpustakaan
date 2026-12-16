@@ -11,8 +11,8 @@ const { isAdmin } = require('../middleware/auth');
 const db       = require('../models/db');
 const { uploadToR2, deleteFromR2 } = require('../utils/r2Uploader');
 const { uploadLimiter } = require('../middleware/rateLimiters');
-const { FIELD_MIMES, verifySignature, upload, coverUpload, cleanupTmp, uploadErrorHandler } = require('../helpers/uploads');
-const { isLicense } = require('../helpers/licenses');
+const { FIELD_MIMES, verifySignature, pickBookFile, BOOK_FIELDS, upload, coverUpload, cleanupTmp, uploadErrorHandler } = require('../helpers/uploads');
+const { parseMetadata } = require('../helpers/bookMeta');
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ router.get('/contents', async (req, res) => {
       .orderBy('c.id', 'desc')
       .select(
         'c.id', 'c.title', 'c.author', 'c.content_type',
-        'c.file_url', 'c.cover_url', 'c.created_at', 'c.license', 'c.source_name',
+        'c.file_url', 'c.cover_url', 'c.created_at', 'c.license', 'c.source_name', 'c.kind',
         'sf.name as sub_field_name', 'f.name as field_name',
       );
     res.json({ status: 'success', data: rows });
@@ -38,65 +38,36 @@ router.get('/contents', async (req, res) => {
   }
 });
 
-// POST /api/admin/upload
+// POST /api/admin/upload (multipart: pdf atau epub, cover?, metadata)
 router.post(
   '/upload',
   isAdmin,
   uploadLimiter,
-  upload.fields([{ name: 'pdf', maxCount: 1 }, { name: 'cover', maxCount: 1 }]),
+  upload.fields(BOOK_FIELDS),
   async (req, res) => {
-    const pdfFile   = req.files?.pdf?.[0];
+    const book = pickBookFile(req.files);
     const coverFile = req.files?.cover?.[0];
 
     try {
-      if (!pdfFile) return res.status(400).json({ status: 'error', message: 'File PDF diperlukan' });
+      if (book.error) return res.status(400).json({ status: 'error', message: book.error });
 
       // Mimetype bisa dipalsukan client — cek magic bytes sebelum kirim ke R2.
-      if (!verifySignature(pdfFile.path, FIELD_MIMES.pdf)) {
-        return res.status(400).json({ status: 'error', message: 'File bukan PDF yang valid' });
-      }
       if (coverFile && !verifySignature(coverFile.path, FIELD_MIMES.cover)) {
         return res.status(400).json({ status: 'error', message: 'Cover bukan JPG/PNG yang valid' });
       }
 
-      const { title, author, description, sub_field_id, language, license, source_name, source_url } = req.body;
-      if (!title?.trim()) return res.status(400).json({ status: 'error', message: 'Judul diperlukan' });
-
       // Metadata divalidasi SEBELUM upload — gagal di sini berarti tidak ada
-      // object yatim di R2 yang perlu dibersihkan.
-      let subFieldId = null;
-      if (sub_field_id !== undefined && String(sub_field_id).trim() !== '') {
-        subFieldId = Number(sub_field_id);
-        if (!Number.isInteger(subFieldId) || subFieldId < 1) {
-          return res.status(400).json({ status: 'error', message: 'sub_field_id tidak valid' });
-        }
-        // FK aktif di DB: insert dengan sub_field_id asing akan gagal setelah
-        // file sudah terkirim ke R2, jadi dicek lebih dulu.
-        const exists = await db('sub_fields').where('id', subFieldId).first('id');
-        if (!exists) {
-          return res.status(400).json({ status: 'error', message: 'sub_field_id tidak ditemukan' });
-        }
-      }
-
-      const lang = language?.trim() || 'id';
-      if (!['id', 'en'].includes(lang)) {
-        return res.status(400).json({ status: 'error', message: "language harus 'id' atau 'en'" });
-      }
-      const lic = typeof license === 'string' && license.trim() ? license.trim() : null;
-      if (lic !== null && !isLicense(lic)) {
-        return res.status(400).json({ status: 'error', message: 'Lisensi tidak dikenal' });
-      }
-      const srcUrl = typeof source_url === 'string' && source_url.trim() ? source_url.trim() : null;
-      if (srcUrl !== null && !/^https?:\/\//i.test(srcUrl)) {
-        return res.status(400).json({ status: 'error', message: 'URL sumber harus http(s)' });
-      }
+      // object yatim di R2 yang perlu dibersihkan. sub_field_id dicek ada di DB:
+      // FK yang gagal setelah file terkirim meninggalkan object yatim.
+      const { error, values } = await parseMetadata(req.body || {}, { requireLicense: false });
+      if (error) return res.status(400).json({ status: 'error', message: error });
 
       // Lacak object yang sudah masuk R2 supaya bisa dibersihkan kalau langkah
       // berikutnya gagal. Tanpa ini, cover/DB yang gagal meninggalkan file yatim
       // di bucket yang tidak direferensikan baris mana pun.
       const uploaded = [];
       try {
-        const fileUrl = await uploadToR2(pdfFile.path, pdfFile.originalname, 'pdfs');
+        const fileUrl = await uploadToR2(book.file.path, book.file.originalname, book.folder);
         uploaded.push(fileUrl);
 
         let coverUrl = null;
@@ -106,20 +77,14 @@ router.post(
         }
 
         // returning('id'): SQLite & PostgreSQL sama-sama mengembalikan [{ id }].
+        const now = new Date().toISOString();
         const [{ id }] = await db('contents').insert({
-          title:        title.trim().slice(0, 255),
-          author:       author?.trim().slice(0, 255) || null,
-          description:  description?.trim() || null,
-          sub_field_id: subFieldId,
-          language:     lang,
-          content_type: 'pdf',
-          license:      lic,
-          source_name:  typeof source_name === 'string' ? source_name.trim().slice(0, 255) || null : null,
-          source_url:   srcUrl,
+          ...values,
+          content_type: book.contentType,
           file_url:     fileUrl,
           cover_url:    coverUrl,
-          created_at:   new Date().toISOString(),
-          updated_at:   new Date().toISOString(),
+          created_at:   now,
+          updated_at:   now,
         }).returning('id');
 
         res.status(201).json({
@@ -140,7 +105,7 @@ router.post(
       console.error('[admin/upload]', err);
       res.status(500).json({ status: 'error', message: err.message || 'Upload gagal' });
     } finally {
-      cleanupTmp(pdfFile, coverFile);
+      cleanupTmp(...Object.values(req.files || {}).flat());
     }
   },
 );

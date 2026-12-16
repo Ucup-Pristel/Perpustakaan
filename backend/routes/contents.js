@@ -1,6 +1,6 @@
 /**
  * ucup-edu-lib :: Contents Routes (Public - Read)
- * GET /api/contents              → List semua konten (with pagination)
+ * GET /api/contents              → List semua konten (with pagination, ?field_id, ?kind=book|journal)
  * GET /api/contents/search       → Search (?q=...&limit=...)   -- harus SEBELUM /:id
  * GET /api/contents/:id          → Detail konten
  */
@@ -13,6 +13,7 @@ const db = require('../models/db');
 // subfields.js dan /api/search, dan versi terpisah sudah pernah drift (cover_url
 // tidak ikut di-prefix, file_url pernah dobel-prefix).
 const { formatContent } = require('../helpers/contentUrls');
+const { KINDS } = require('../helpers/bookMeta');
 
 // Math.min(100, parseInt('-1')) = -1, dan SQLite menganggap `LIMIT -1` = tanpa
 // batas — caller bisa menarik seluruh tabel. Validasi harus menolak eksplisit,
@@ -47,8 +48,16 @@ router.get('/', async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'field_id tidak valid' });
     }
 
+    // kind: '' atau tidak ada = semua; selain book/journal (termasuk array) = 400.
+    const rawKind = req.query.kind;
+    const kind = rawKind === undefined || rawKind === '' ? null : rawKind;
+    if (kind !== null && !KINDS.includes(kind)) {
+      return res.status(400).json({ status: 'error', message: 'kind tidak valid' });
+    }
+
     const base = () => {
       const query = db('contents');
+      if (kind !== null) query.where('contents.kind', kind);
       if (fieldId !== null) {
         query.join('sub_fields', 'contents.sub_field_id', 'sub_fields.id')
           .where('sub_fields.field_id', fieldId)

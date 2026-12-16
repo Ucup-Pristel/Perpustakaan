@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { BookOpen, ClipboardCheck, ImagePlus, LayoutDashboard, Loader2, Trash2, UploadCloud, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
+import { BOOK_FILE_ACCEPT, bookFileField } from '../lib/bookFile'
 import BookMetaFields from '../components/BookMetaFields'
 
 // Daftar sub-bidang TIDAK di-hardcode lagi: ID di sini dulu ditebak (1-8) dan
@@ -10,7 +11,7 @@ import BookMetaFields from '../components/BookMetaFields'
 // jadi upload bisa masuk kategori yang salah. Sekarang diambil dari
 // /api/subfields, dan backend juga memverifikasi ID-nya benar-benar ada.
 
-const INIT = { title: '', author: '', description: '', sub_field_id: '', language: 'id', license: '', source_name: '', source_url: '' }
+const INIT = { kind: 'book', title: '', author: '', description: '', sub_field_id: '', language: 'id', license: '', source_name: '', source_url: '', doi: '', publication: '' }
 
 export default function AdminUpload() {
   const { token, user } = useAuth()
@@ -82,11 +83,11 @@ export default function AdminUpload() {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!pdfFile) return showToast('err', 'Pilih file PDF terlebih dahulu.')
+    if (!pdfFile) return showToast('err', 'Pilih file PDF atau EPUB terlebih dahulu.')
     if (!form.title.trim()) return showToast('err', 'Judul diperlukan.')
 
     const fd = new FormData()
-    fd.append('pdf', pdfFile)
+    fd.append(bookFileField(pdfFile), pdfFile)
     if (coverFile) fd.append('cover', coverFile)
     Object.entries(form).forEach(([k, v]) => { if (v) fd.append(k, v) })
 
@@ -180,7 +181,7 @@ export default function AdminUpload() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-amber-900">Admin Backoffice</h1>
-          <p className="text-sm text-amber-700 mt-0.5">Upload PDF dan kelola konten perpustakaan</p>
+          <p className="text-sm text-amber-700 mt-0.5">Upload PDF/EPUB dan kelola konten perpustakaan</p>
         </div>
         <div className="flex items-center gap-3">
           {/* Admin juga member: bacaan + catatan pribadi tetap di /dashboard,
@@ -205,9 +206,9 @@ export default function AdminUpload() {
           {/* PDF */}
           <div>
             <label className="block text-xs font-semibold text-amber-800 mb-1">
-              File PDF <span className="text-red-500">*</span>
+              File PDF / EPUB <span className="text-red-500">*</span>
             </label>
-            <input ref={pdfRef} type="file" accept=".pdf" onChange={e => setPdfFile(e.target.files[0] || null)} className={fileInputClass} />
+            <input ref={pdfRef} type="file" accept={BOOK_FILE_ACCEPT} onChange={e => setPdfFile(e.target.files[0] || null)} className={fileInputClass} />
           </div>
 
           {/* Cover */}

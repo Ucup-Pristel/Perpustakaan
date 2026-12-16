@@ -14,6 +14,7 @@ const client = new S3Client({
 
 const MIME_MAP = {
   '.pdf':  'application/pdf',
+  '.epub': 'application/epub+zip',
   '.jpg':  'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png':  'image/png',

@@ -16,8 +16,11 @@ const diskFilename = (req, file, cb) => cb(null, `${Date.now()}-${Math.random().
 // Mimetype per FIELD, bukan satu daftar gabungan. Sebelumnya filter yang sama
 // dipakai untuk 'pdf' dan 'cover', jadi JPEG bisa dikirim sebagai field 'pdf'
 // dan tersimpan dengan content_type 'pdf' — konten rusak di reader.
+// EPUB: browser sering mengirim mimetype generik, jadi isi file dicek lewat
+// verifyEpub(), bukan mimetype.
 const FIELD_MIMES = {
   pdf: ['application/pdf'],
+  epub: ['application/epub+zip', 'application/zip', 'application/octet-stream', ''],
   cover: ['image/jpeg', 'image/png'],
 };
 
@@ -41,6 +44,43 @@ function verifySignature(filePath, allowedMimes) {
     fs.closeSync(fd);
   }
 }
+
+// EPUB = ZIP yang entri pertamanya file `mimetype` (tanpa kompresi) berisi
+// "application/epub+zip" (OCF 3.0 §4.3).
+const EPUB_HEAD = Buffer.from('mimetypeapplication/epub+zip');
+function verifyEpub(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const head = Buffer.alloc(30 + EPUB_HEAD.length);
+    const read = fs.readSync(fd, head, 0, head.length, 0);
+    return read === head.length
+      && head.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+      && head.subarray(30).equals(EPUB_HEAD);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
+ * File buku dari multer: tepat satu dari `pdf` atau `epub`, isinya dicek.
+ * @returns {{ file, contentType, folder } | { error }}
+ */
+function pickBookFile(files) {
+  const pdf = files?.pdf?.[0];
+  const epub = files?.epub?.[0];
+  if (!pdf && !epub) return { error: 'File PDF atau EPUB diperlukan' };
+  if (pdf && epub) return { error: 'Kirim satu file saja: PDF atau EPUB' };
+  if (pdf) {
+    return verifySignature(pdf.path, FIELD_MIMES.pdf)
+      ? { file: pdf, contentType: 'pdf', folder: 'pdfs' }
+      : { error: 'File bukan PDF yang valid' };
+  }
+  return verifyEpub(epub.path)
+    ? { file: epub, contentType: 'epub', folder: 'epubs' }
+    : { error: 'File bukan EPUB yang valid' };
+}
+
+const BOOK_FIELDS = [{ name: 'pdf', maxCount: 1 }, { name: 'epub', maxCount: 1 }, { name: 'cover', maxCount: 1 }];
 
 // Error yang harus jadi 400, bukan 500. Ditandai lewat properti — error handler
 // TIDAK boleh mencocokkan teks pesan, karena pesan berubah dan mismatch-nya
@@ -86,4 +126,4 @@ function uploadErrorHandler(err, req, res, next) {
   next(err);
 }
 
-module.exports = { FIELD_MIMES, verifySignature, upload, coverUpload, cleanupTmp, uploadErrorHandler, TMP_DIR };
+module.exports = { FIELD_MIMES, verifySignature, verifyEpub, pickBookFile, BOOK_FIELDS, upload, coverUpload, cleanupTmp, uploadErrorHandler, TMP_DIR };

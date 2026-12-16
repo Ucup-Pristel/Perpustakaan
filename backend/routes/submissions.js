@@ -2,7 +2,7 @@
  * ucup-edu-lib :: Kiriman Community dan antrean review admin (Fase 6)
  *
  * GET   /api/submissions/meta     — daftar lisensi (publik)
- * POST  /api/submissions          — kirim buku (role community/admin), masuk antrean
+ * POST  /api/submissions          — kirim buku/jurnal PDF atau EPUB (role community/admin), masuk antrean
  * GET   /api/submissions/mine     — kiriman milik user yang login
  * GET   /api/submissions/queue    — antrean (admin), ?status=pending|approved|rejected
  * PATCH /api/submissions/:id      — admin merapikan metadata kiriman pending
@@ -19,8 +19,9 @@ const { isAdmin } = require('../middleware/auth');
 const db = require('../models/db');
 const r2 = require('../utils/r2Uploader');
 const { uploadLimiter } = require('../middleware/rateLimiters');
-const { FIELD_MIMES, verifySignature, upload, cleanupTmp, uploadErrorHandler } = require('../helpers/uploads');
+const { FIELD_MIMES, verifySignature, pickBookFile, BOOK_FIELDS, upload, cleanupTmp, uploadErrorHandler } = require('../helpers/uploads');
 const { LICENSES, isLicense } = require('../helpers/licenses');
+const { parseMetadata, text } = require('../helpers/bookMeta');
 const { toPublicUrl } = require('../helpers/contentUrls');
 
 const router = express.Router();
@@ -32,65 +33,6 @@ const canSubmit = (req, res, next) => {
   if (['community', 'admin'].includes(req.user?.role)) return next();
   return res.status(403).json({ status: 'error', message: 'Hanya akun Community yang bisa mengirim buku' });
 };
-
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-
-/**
- * Validasi metadata kiriman. `partial` = PATCH: hanya kolom yang dikirim.
- * @returns {{ error?: string, values: object }}
- */
-async function parseMetadata(body, { partial = false } = {}) {
-  const values = {};
-  const has = key => body[key] !== undefined;
-
-  if (!partial || has('title')) {
-    const title = text(body.title, 255);
-    if (!title) return { error: 'Judul diperlukan' };
-    values.title = title;
-  }
-  for (const [key, max] of [['author', 255], ['source_name', 255]]) {
-    if (!partial || has(key)) values[key] = text(body[key], max) || null;
-  }
-  if (!partial || has('description')) values.description = text(body.description, 5000) || null;
-
-  if (!partial || has('language')) {
-    const language = text(body.language, 2) || 'id';
-    if (!['id', 'en'].includes(language)) return { error: "language harus 'id' atau 'en'" };
-    values.language = language;
-  }
-
-  if (!partial || has('license')) {
-    const license = text(body.license, 50);
-    if (!isLicense(license)) return { error: 'Pilih lisensi yang sah' };
-    values.license = license;
-  }
-
-  if (!partial || has('source_url')) {
-    const url = text(body.source_url, 2000);
-    if (url && !/^https?:\/\//i.test(url)) return { error: 'URL sumber harus http(s)' };
-    values.source_url = url || null;
-  }
-
-  if (!partial || has('sub_field_id')) {
-    const raw = body.sub_field_id;
-    if (raw === undefined || raw === null || String(raw).trim() === '') {
-      values.sub_field_id = null;
-    } else {
-      const id = Number(raw);
-      if (!Number.isInteger(id) || id < 1) return { error: 'sub_field_id tidak valid' };
-      if (!(await db('sub_fields').where('id', id).first('id'))) return { error: 'sub_field_id tidak ditemukan' };
-      values.sub_field_id = id;
-    }
-  }
-
-  if (!partial || has('tags')) {
-    const list = Array.isArray(body.tags) ? body.tags : String(body.tags || '').split(',');
-    const tags = [...new Set(list.map(t => text(String(t), 40).toLowerCase()).filter(Boolean))].slice(0, 20);
-    values.tags = tags.length ? JSON.stringify(tags) : null;
-  }
-
-  return { values };
-}
 
 const formatSubmission = row => ({
   ...row,
@@ -120,21 +62,18 @@ router.get('/meta', (req, res) => {
 
 router.use(auth);
 
-// POST /api/submissions (multipart: pdf, cover?, metadata)
+// POST /api/submissions (multipart: pdf atau epub, cover?, metadata)
 router.post(
   '/',
   canSubmit,
   uploadLimiter,
-  upload.fields([{ name: 'pdf', maxCount: 1 }, { name: 'cover', maxCount: 1 }]),
+  upload.fields(BOOK_FIELDS),
   async (req, res) => {
-    const pdfFile = req.files?.pdf?.[0];
+    const book = pickBookFile(req.files);
     const coverFile = req.files?.cover?.[0];
     const uploaded = [];
     try {
-      if (!pdfFile) return res.status(400).json({ status: 'error', message: 'File PDF diperlukan' });
-      if (!verifySignature(pdfFile.path, FIELD_MIMES.pdf)) {
-        return res.status(400).json({ status: 'error', message: 'File bukan PDF yang valid' });
-      }
+      if (book.error) return res.status(400).json({ status: 'error', message: book.error });
       if (coverFile && !verifySignature(coverFile.path, FIELD_MIMES.cover)) {
         return res.status(400).json({ status: 'error', message: 'Cover bukan JPG/PNG yang valid' });
       }
@@ -143,7 +82,7 @@ router.post(
       const { error, values } = await parseMetadata(req.body || {});
       if (error) return res.status(400).json({ status: 'error', message: error });
 
-      const fileUrl = await r2.uploadToR2(pdfFile.path, pdfFile.originalname, 'pdfs');
+      const fileUrl = await r2.uploadToR2(book.file.path, book.file.originalname, book.folder);
       uploaded.push(fileUrl);
       let coverUrl = null;
       if (coverFile) {
@@ -151,7 +90,7 @@ router.post(
         uploaded.push(coverUrl);
       }
 
-      const id = await createSubmission({ userId: req.user.id, values, fileUrl, coverUrl });
+      const id = await createSubmission({ userId: req.user.id, values: { ...values, content_type: book.contentType }, fileUrl, coverUrl });
       res.status(201).json({ status: 'success', message: 'Kiriman masuk antrean review', data: { id, status: 'pending' } });
     } catch (err) {
       for (const url of uploaded) {
@@ -160,7 +99,7 @@ router.post(
       console.error('[submissions:create]', err);
       res.status(500).json({ status: 'error', message: 'Gagal mengirim buku' });
     } finally {
-      cleanupTmp(pdfFile, coverFile);
+      cleanupTmp(...Object.values(req.files || {}).flat());
     }
   },
 );
@@ -172,7 +111,7 @@ router.get('/mine', async (req, res) => {
       .where('submitted_by', req.user.id)
       .orderBy('id', 'desc')
       .limit(200)
-      .select('id', 'title', 'author', 'status', 'license', 'review_note', 'content_id', 'cover_url', 'file_url', 'created_at', 'reviewed_at');
+      .select('id', 'title', 'author', 'status', 'license', 'kind', 'content_type', 'review_note', 'content_id', 'cover_url', 'file_url', 'created_at', 'reviewed_at');
     res.json({ status: 'success', data: rows.map(formatSubmission) });
   } catch (err) {
     console.error('[submissions:mine]', err);
@@ -266,7 +205,10 @@ router.post('/review', isAdmin, async (req, res) => {
           title: row.title,
           author: row.author,
           description: row.description,
-          content_type: 'pdf',
+          content_type: row.content_type || 'pdf',
+          kind: row.kind || 'book',
+          doi: row.doi,
+          publication: row.publication,
           language: row.language,
           tags: row.tags,
           page_count: row.page_count,
