@@ -88,11 +88,12 @@ for run in express/uncached express/cached reader/uncached reader/cached; do
   stack="${run%/*}"; mode="${run#*/}"
   if [ "$run" = reader/uncached ]; then
     dc up -d --wait --no-build reader >/dev/null
-    sleep 11 # nginx re-resolves names every 10s
-    # Only Express sends a CSP header.
-    if curl -sk -D - -o /dev/null "https://127.0.0.1:$PORT/api/contents?limit=1&_=check" | grep -qi '^content-security-policy:'; then
-      echo "catalog is not served by the reader" >&2; exit 1
-    fi
+    # Only Express sends a CSP header. nginx needs a moment to find the new name.
+    for i in $(seq 1 30); do
+      curl -sk -D - -o /dev/null "https://127.0.0.1:$PORT/api/contents?limit=1&_=$i" | grep -qi '^content-security-policy:' || break
+      [ "$i" -lt 30 ] || { echo "catalog is not served by the reader" >&2; exit 1; }
+      sleep 2
+    done
   fi
   docker run --rm --network host --ulimit nofile=65535:65535 -v "$ROOT/test/load/readers.js:/readers.js:ro" \
     -e BASE_URL="https://127.0.0.1:$PORT" -e READERS="$READERS" -e BOOKS="$BOOKS" -e MODE="$mode" -e STACK="$stack" \

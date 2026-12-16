@@ -361,7 +361,7 @@ Apply a config change with `$DC run --rm --no-deps nginx nginx -t && $DC up -d -
 
 `reader` (`rust/reader`, Axum + SQLx) answers `GET /api/contents`, `/api/contents/search`, `/api/contents/:id` and `/api/search` with the same JSON as Express. Express keeps every write and all other routes.
 
-- **Start:** `$DC build reader && $DC up -d --wait reader`. It needs no new variables in `prod.env` and no migration.
+- **Start:** `$DC build reader && $DC up -d --wait reader`. It needs no new variables in `prod.env` and no migration. Nginx finds it by itself within a minute.
 - **Roll back:** `$DC stop reader`. Nginx sends the same routes back to Express by itself.
 - **Restore or write freeze:** stop `reader` together with `api`, because it also writes `contents.read_count` (batched, every 5 seconds).
 - **Search freshness:** `/api/search` uses an in-memory copy of the catalog for up to 15 seconds, on top of the cache in section 9.

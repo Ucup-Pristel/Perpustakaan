@@ -322,8 +322,13 @@ served_by() { if hdr "$1" | grep '^content-security-policy:' > /dev/null; then e
 [ "$(served_by '/api/contents?limit=11')" = express ] || fail "reads without reader are not served by Express"
 EXPRESS_BODY="$(api '/api/contents?limit=11')"
 dc "$DST" up -d --wait --no-build reader > /dev/null || fail "reader"
-sleep 11 # nginx re-resolves names every 10s
-[ "$(served_by '/api/contents?limit=12')" = reader ] || fail "catalog not routed to the reader"
+# nginx looks a missing name up again by itself; allow it a minute.
+for i in $(seq 1 30); do
+  [ "$(served_by "/api/contents?limit=12&_=$i")" = reader ] && break
+  [ "$i" -lt 30 ] || { dc "$DST" logs --no-color --tail 10 nginx reader >&2; fail "catalog not routed to the reader"; }
+  sleep 2
+done
+log "reader picked up after $((i * 2)) s at most"
 [ "$(served_by '/api/search?q=buku')" = reader ] || fail "search not routed to the reader"
 [ "$(served_by '/api/fields?_=1')" = express ] || fail "fields left Express"
 [ "$(api '/api/contents?limit=12' | jget data)" = "$(jget data <<< "$EXPRESS_BODY")" ] || fail "reader and Express disagree"
