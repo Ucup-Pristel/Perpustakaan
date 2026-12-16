@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookMarked,
   ChevronDown,
-  Compass,
   LayoutDashboard,
   Loader2,
   LogIn,
@@ -161,15 +160,10 @@ export default function Navbar() {
         </Link>
 
         <div className="ml-2 hidden items-center gap-1 md:flex">
-          <Link to="/library" className={navLinkClass} aria-current={pathname === '/library' ? 'page' : undefined}>Perpustakaan</Link>
-          <Link to="/karier" className={navLinkClass} aria-current={pathname === '/karier' || pathname.startsWith('/field/') ? 'page' : undefined}>Eksplorasi Karier</Link>
+          <Link to="/library" className={navLinkClass} aria-current={pathname === '/library' || pathname.startsWith('/field/') ? 'page' : undefined}>Perpustakaan</Link>
         </div>
 
         <div className="ml-auto flex min-w-0 items-center gap-1.5">
-          <Link to="/karier" className={`${iconButtonClass} md:hidden`} aria-label="Eksplorasi karier">
-            <Compass className="h-4 w-4" aria-hidden="true" />
-          </Link>
-
           <form role="search" onSubmit={submitSearch} className="relative hidden w-52 sm:block lg:w-72">
             {searchField(desktopSearchRef)}
           </form>

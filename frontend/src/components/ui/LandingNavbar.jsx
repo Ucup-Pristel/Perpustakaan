@@ -7,7 +7,7 @@ const SECTION_LINKS = [
   { label: 'Tentang', hash: 'tentang' },
   { label: 'Fitur', hash: 'fitur' },
   { label: 'Koleksi', hash: 'koleksi' },
-  { label: 'Karier', hash: 'karier' },
+  { label: 'Kategori', hash: 'kategori' },
   { label: 'Misi', hash: 'misi' },
 ]
 

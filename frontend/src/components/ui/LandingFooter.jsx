@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BookMarked, Compass, GraduationCap, Layers } from 'lucide-react'
+import { BookMarked, GraduationCap, Layers } from 'lucide-react'
 
 const FOOTER_CONTACT = {
   email: 'rasyidaulia@edulib.id',
@@ -18,7 +18,6 @@ const PAGE_LINKS = [
 
 const PRODUCT_LINKS = [
   { label: 'Perpustakaan Digital', to: '/library', icon: BookMarked },
-  { label: 'Eksplorasi Karier', to: '/library', icon: Compass },
   { label: 'Cari Materi', to: '/search', icon: Layers },
   { label: 'Masuk', to: '/login', icon: GraduationCap },
 ]

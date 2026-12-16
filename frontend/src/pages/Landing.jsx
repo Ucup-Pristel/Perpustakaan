@@ -63,7 +63,7 @@ const LEVELS = [
 
 /**
  * Ambil data dengan dua tahap supaya fetch kedua ringan:
- * 1. `/api/fields` (paralel dengan`) — untuk showcase karier.
+ * 1. `/api/fields` (paralel dengan`) — untuk showcase kategori.
  * 2. `/api/contents?limit=...` per bidang dengan slug yang dikenal /library.
  * Semua kegagalan ditelan menjadi state kosong: landing tetap utuh tanpa backend.
  */
@@ -265,13 +265,13 @@ function LibraryShowcase({ contents, loading }) {
   )
 }
 
-function CareerShowcase({ fields, loading }) {
+function CategoryShowcase({ fields, loading }) {
   return (
-    <section id="karier" className="scroll-mt-24 bg-charcoal text-ivory">
+    <section id="kategori" className="scroll-mt-24 bg-charcoal text-ivory">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay">Eksplorasi karier</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay">Kategori</p>
             <h2 className="mt-3 max-w-lg font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
               Jelajahi bidang sebelum memilih jurusan.
             </h2>
@@ -280,10 +280,10 @@ function CareerShowcase({ fields, loading }) {
               menghubungkan minat dengan materi pembelajaran yang relevan.
             </p>
             <Link
-              to="/karier"
+              to="/library"
               className="mt-8 inline-flex items-center gap-2 rounded-full bg-ivory px-5 py-2.5 text-sm font-semibold text-charcoal transition hover:bg-cream"
             >
-              Mulai eksplorasi <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              Buka perpustakaan <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
@@ -407,7 +407,7 @@ export default function Landing() {
         <About />
         <Features />
         <LibraryShowcase contents={contents} loading={loading} />
-        <CareerShowcase fields={fields} loading={loading} />
+        <CategoryShowcase fields={fields} loading={loading} />
         <Mission />
         <CallToAction />
       </main>

@@ -2,7 +2,12 @@
   "$schema": "https://json.schemastore.org/staticwebapp.config.json",
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/favicon.svg", "/icons.svg", "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map}"]
+    "exclude": [
+      "/assets/*",
+      "/favicon.svg",
+      "/icons.svg",
+      "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map}"
+    ]
   },
   "responseOverrides": {
     "404": {
@@ -16,6 +21,16 @@
     "X-Frame-Options": "SAMEORIGIN"
   },
   "routes": [
+    {
+      "route": "/karier",
+      "redirect": "/library",
+      "statusCode": 301
+    },
+    {
+      "route": "/karier/*",
+      "redirect": "/library",
+      "statusCode": 301
+    },
     {
       "route": "/assets/*",
       "headers": {
