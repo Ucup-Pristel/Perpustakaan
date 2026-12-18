@@ -79,7 +79,7 @@ test('sqlite: fields, sub_fields and contents POST return the stored row id', as
   const ids = [];
   for (const title of ['C1', 'C2']) {
     const c = await createdId(
-      await postJson('/api/contents', { sub_field_id: sub.data.id, title, level: 1 }),
+      await postJson('/api/contents', { sub_field_id: sub.data.id, title }),
       'Konten berhasil ditambahkan',
     );
     assert.deepEqual(Object.keys(c.data), ['id']);

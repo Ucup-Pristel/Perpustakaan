@@ -44,7 +44,7 @@ test.before(async () => {
     { id: 2, email: 'member@audit.test', password_hash: 'x', full_name: 'Member', role: 'member' },
     { id: 3, email: 'demoted@audit.test', password_hash: 'x', full_name: 'Demoted', role: 'admin' },
   ]);
-  await db('contents').insert({ id: 1, title: 'Uncategorized PDF', content_type: 'pdf', file_url: '/pdfs/test.pdf', level: 1 });
+  await db('contents').insert({ id: 1, title: 'Uncategorized PDF', content_type: 'pdf', file_url: '/pdfs/test.pdf' });
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -142,7 +142,7 @@ test('activity rejects coercible non-scalar IDs and pages', async () => {
 test('JSON content writes preserve array tags on round-trip', async () => {
   const created = await request('/api/contents', {
     method: 'POST', auth: token(1, 'admin'),
-    body: { title: 'Tagged', content_type: 'pdf', level: 1, tags: ['one', 'two'] },
+    body: { title: 'Tagged', content_type: 'pdf', tags: ['one', 'two'] },
   });
   assert.equal(created.status, 201);
   const id = (await created.json()).data.id;
@@ -153,16 +153,16 @@ test('JSON content writes preserve array tags on round-trip', async () => {
   assert.deepEqual((await (await request(`/api/contents/${id}`)).json()).data.tags, ['three']);
 });
 
-test('query objects do not trigger 500 in public search and level filters', async () => {
+test('query objects do not trigger 500 in public search', async () => {
   await db('fields').insert({ id: 1, slug: 'tech', name: 'Tech' });
   await db('sub_fields').insert({ id: 1, field_id: 1, slug: 'se', name: 'SE' });
-  for (const url of ['/api/search?q[toString]=x', '/api/contents/search?q[toString]=x', '/api/subfields/se/contents?level[]=1']) {
+  for (const url of ['/api/search?q[toString]=x', '/api/contents/search?q[toString]=x']) {
     assert.equal((await request(url)).status, 400, url);
   }
 });
 
 test('cover replacement detects concurrent delete and cleans up uploaded object', async () => {
-  const [id] = await db('contents').insert({ title: 'Cover race', level: 1 });
+  const [id] = await db('contents').insert({ title: 'Cover race' });
   const removed = [];
   uploadObject = async () => {
     await db('contents').where({ id }).del();
@@ -180,7 +180,7 @@ test('cover replacement detects concurrent delete and cleans up uploaded object'
 
 test('partial R2 deletion cannot leave live content pointing to deleted PDF', async () => {
   for (const route of ['/api/contents', '/api/admin/contents']) {
-    const [id] = await db('contents').insert({ title: 'Delete failure', level: 1, file_url: '/pdfs/delete.pdf', cover_url: '/covers/delete.png' });
+    const [id] = await db('contents').insert({ title: 'Delete failure', file_url: '/pdfs/delete.pdf', cover_url: '/covers/delete.png' });
     const removed = [];
     deleteObject = async url => {
       removed.push(url);

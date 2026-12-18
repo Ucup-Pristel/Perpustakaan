@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, BookOpen, RefreshCw } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { AlertTriangle, BookOpen, RefreshCw } from 'lucide-react'
 import { apiFetch } from '../lib/api'
+import { useUserLibrary } from '../context/UserLibraryContext'
 import CategoryPills from '../components/library/CategoryPills'
 import BookShelf from '../components/library/BookShelf'
 
 const SHELF_LIMIT = 24
 const NEWEST_LIMIT = 100
+// "Baru saja dibaca": hanya untuk user login, paling banyak 5 buku.
+const RECENT_LIMIT = 5
 
 function createdTime(value) {
   const parsed = Date.parse(String(value || '').replace(' ', 'T'))
@@ -178,6 +181,10 @@ export default function Library() {
   })
   const [active, setActive] = useState('all')
   const [reloadKey, setReloadKey] = useState(0)
+  const { enabled: signedIn, progress, refresh: refreshUserLibrary } = useUserLibrary()
+  const recent = signedIn && !state.preview ? progress.slice(0, RECENT_LIMIT) : []
+
+  useEffect(() => { refreshUserLibrary() }, [refreshUserLibrary])
 
   useEffect(() => {
     let cancelled = false
@@ -287,6 +294,9 @@ export default function Library() {
 
         {!state.loading && !state.error && hasBooks && (
           <div className="mt-7 space-y-8 sm:space-y-10">
+            {active === 'all' && recent.length > 0 && (
+              <BookShelf title="Baru saja dibaca" books={recent} priority />
+            )}
             {active === 'all' && state.newest.length > 0 && (
               <BookShelf title={state.newestTitle} books={state.newest} priority />
             )}

@@ -41,11 +41,11 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import { AuthProvider } from '/src/context/AuthContext.jsx';
+import { UserLibraryProvider } from '/src/context/UserLibraryContext.jsx';
 import Reader from '/src/pages/Reader.jsx';
 import '/src/index.css';
 window.calls = [];
 window.pending = {};
-window.signals = {};
 // Count pdf.js worker page-metadata requests and how many slots existed at the time.
 window.getPageMsgs = [];
 window.firstMount = 0;
@@ -58,6 +58,9 @@ Worker.prototype.postMessage = function (msg, ...rest) {
 window.saved = Number(new URLSearchParams(location.search).get('saved') || 1);
 localStorage.setItem('token', 'e30.' + btoa(JSON.stringify({ exp: 4102444800 })) + '.fixture');
 localStorage.setItem('user', JSON.stringify({ id: 1, role: 'member' }));
+if (!new URLSearchParams(location.search).has('keepToolbar')) localStorage.removeItem('reader.toolbar');
+// Pages with a saved note in every fixture book.
+window.notePages = [1, 2, 3, 7];
 const nativeFetch = window.fetch;
 window.fetch = async (url, opts = {}) => {
   if (!String(url).includes('/api/')) return nativeFetch(url, opts);
@@ -65,7 +68,10 @@ window.fetch = async (url, opts = {}) => {
   window.calls.push({ path: p, search: new URL(url, location.origin).search, method: opts.method || 'GET', body: opts.body && JSON.parse(opts.body) });
   let data;
   if (p.startsWith('/api/contents/')) { await new Promise(resolve => setTimeout(resolve, 100)); data = { id: Number(p.split('/').pop()), title: 'Fixture PDF ' + p.split('/').pop(), content_type: 'pdf', file_url: ({ 3: '/fixture-long.pdf', 4: '/fixture-60.pdf', 5: '/fixture-300.pdf', 6: '/fixture-short-end.pdf' })[p.split('/').pop()] || '/fixture.pdf' }; }
-  else if (p.startsWith('/api/activity/reading-progress/')) data = { last_page_read: window.saved };
+  else if (p.startsWith('/api/activity/reading-progress/')) data = { last_page_read: window.saved, updated_at: window.saved > 1 ? '2026-12-01T00:00:00.000Z' : null };
+  else if (p === '/api/activity/reading-progress' && (opts.method || 'GET') === 'GET') data = [];
+  else if (p === '/api/activity/favorites') data = [];
+  else if (p.startsWith('/api/activity/favorites/')) data = { favorite: opts.method === 'PUT' };
   else if (p === '/api/activity/reading-progress') {
     if (window.holdProgress) await new Promise(resolve => { window.pending.progress = resolve; });
     data = {};
@@ -73,10 +79,7 @@ window.fetch = async (url, opts = {}) => {
     data = { ...JSON.parse(opts.body), id: 1 };
     if (window.holdNote) await new Promise(resolve => { window.pending.note = resolve; });
   } else if (p.startsWith('/api/activity/notes/')) {
-    const page = Number(new URL(url, location.origin).searchParams.get('page_number'));
-    window.signals[page] = opts.signal;
-    data = [{ id: page, page_number: page, note_text: 'Note page ' + page }];
-    if (window.holdNotesRead) await new Promise(resolve => { window.pending.notesRead = resolve; });
+    data = window.notePages.map(page => ({ id: page, page_number: page, note_text: 'Note page ' + page }));
   } else throw new Error('Unexpected API: ' + p);
   return Response.json({ status: 'success', data });
 };
@@ -86,9 +89,9 @@ function Nav() { window.go = useNavigate(); return null; }
 window.fallbackShown = 0;
 function Fallback() { React.useLayoutEffect(() => { window.fallbackShown++; }, []); return React.createElement('div', { id: 'route-fallback' }, 'loading'); }
 createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode, null,
-  React.createElement(AuthProvider, null, React.createElement(MemoryRouter, { initialEntries: ['/read/' + (new URLSearchParams(location.search).get('content') || 1)] },
+  React.createElement(AuthProvider, null, React.createElement(UserLibraryProvider, null, React.createElement(MemoryRouter, { initialEntries: ['/read/' + (new URLSearchParams(location.search).get('content') || 1)] },
     React.createElement(Nav), React.createElement(React.Suspense, { fallback: React.createElement(Fallback) },
-      React.createElement(Routes, null, React.createElement(Route, { path: '/read/:contentId', element: React.createElement(Reader) })))))));
+      React.createElement(Routes, null, React.createElement(Route, { path: '/read/:contentId', element: React.createElement(Reader) }))))))));
 `;
 
 async function until(fn, label, timeout = 12000) {
@@ -158,17 +161,76 @@ test('Reader browser regressions', { skip: available ? false : 'Needs Chrome and
     assert.equal(await evaluate('window.fallbackShown'), 0, 'initial PDF load must not unmount the Reader');
   });
 
-  await t.test('note form cannot submit previous page text while next page loads', async () => {
+  // Long fixture (content 3): 12 pages, pages 4/8/12 landscape.
+  const slot = n => `document.querySelector('[data-page="${n}"]')`;
+  const header = re => evaluate(`${re}.test(document.querySelector('header').innerText)`);
+  const slotTop = n => evaluate(`${slot(n)}.getBoundingClientRect().top`);
+  const heights = () => evaluate(`[...document.querySelectorAll('[data-page]')].map(el => Math.round(el.getBoundingClientRect().height))`);
+  const noteReads = () => evaluate(`window.calls.filter(c => c.path.startsWith('/api/activity/notes/')).map(c => c.search)`);
+  const progressSaves = () => `window.calls.filter(c => c.path === '/api/activity/reading-progress' && c.method === 'POST')`;
+
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const showToolbar = () => click('button[title="Tampilkan toolbar"]');
+  const openNotes = async () => {
+    await showToolbar();
+    await click('button[title="Buka panel catatan"]');
+  };
+  const toolbarHidden = () => evaluate(`(() => { const h = document.querySelector('header'); return h.inert && h.getBoundingClientRect().bottom <= 0; })()`);
+
+  await t.test('toolbar starts hidden and only the toggle button shows or hides it', async () => {
     await open();
-    await until(() => evaluate('document.querySelector("textarea").value === "Note page 1"'), 'page one note');
-    await evaluate('window.holdNotesRead = true; document.querySelector("[data-page=\\"2\\"]").scrollIntoView()');
-    await until(() => evaluate('Boolean(window.pending.notesRead)'), 'page two request');
-    assert.equal(await evaluate('document.querySelector("button[type=submit]").disabled'), true);
-    assert.equal(await evaluate('document.querySelector("textarea").value'), '');
+    await until(toolbarHidden, 'toolbar hidden on open');
+    // Scrolling and tapping the page must not bring it back.
+    await evaluate(`document.querySelector('[data-page="2"]').scrollIntoView(); document.querySelector('[data-page="2"]').click(); true`);
+    await new Promise(r => setTimeout(r, 400));
+    assert.equal(await toolbarHidden(), true);
+    await showToolbar();
+    await until(async () => !(await toolbarHidden()), 'toolbar shown by the toggle');
+    await evaluate(`window.scrollBy(0, 300); document.querySelector('main').click(); true`);
+    await new Promise(r => setTimeout(r, 400));
+    assert.equal(await toolbarHidden(), false, 'scroll or tap must not hide it either');
+    await click('button[title="Sembunyikan toolbar"]');
+    await until(toolbarHidden, 'toolbar hidden by the toggle');
+  });
+
+  await t.test('the page has a single scrollbar: the window scrolls, not an inner box', async () => {
+    await open('?content=3', 12);
+    const boxes = await evaluate(`[...document.querySelectorAll('body *')].filter(el => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1 && el.getBoundingClientRect().height > 0 && !el.closest('aside[inert]')).map(el => el.tagName)`);
+    assert.deepEqual(boxes, []);
+    assert.ok(await evaluate('document.documentElement.scrollHeight > window.innerHeight * 3'));
+  });
+
+  await t.test('notes load once per book; markers open the panel at that page', async () => {
+    await open('?content=3', 12);
+    await until(() => evaluate('document.querySelectorAll("[data-note-marker]").length === 4'), 'markers on noted pages');
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('[data-note-marker]')].map(el => Number(el.dataset.noteMarker))`), [1, 2, 3, 7]);
+    assert.equal(await evaluate('document.querySelector("aside").inert'), true, 'notes panel starts closed');
+    await click('[data-note-marker="7"]');
+    await until(() => evaluate(`/Hal\\. 7\\/12/.test(document.querySelector('header').innerText)`), 'jumped to page 7');
+    await until(() => evaluate(`!document.querySelector('aside').inert && document.querySelector('textarea').value === 'Note page 7'`), 'panel open on page 7');
+    const reads = (await noteReads()).length;
+    await evaluate(`document.querySelector('[data-page="5"]').scrollIntoView()`);
+    await until(() => evaluate(`document.querySelector('textarea').value === ''`), 'empty draft on page without a note');
+    assert.equal((await noteReads()).length, reads, 'changing page must not request notes again');
+    assert.ok((await noteReads()).every(search => search === ''), 'notes are loaded for the whole book');
+  });
+
+  await t.test('favorite toggle in the toolbar saves the book', async () => {
+    await open();
+    await showToolbar();
+    await click('button[title="Tambah ke favorit"]');
+    await until(() => evaluate(`window.calls.some(c => c.path === '/api/activity/favorites/1' && c.method === 'PUT')`), 'favorite saved');
+    assert.equal(await evaluate(`document.querySelector('button[title="Hapus dari favorit"]').getAttribute('aria-pressed')`), 'true');
+  });
+
+  await t.test('opening a never-read book records page 1 so it shows as recently read', async () => {
+    await open();
+    await until(() => evaluate(`window.calls.some(c => c.path === '/api/activity/reading-progress' && c.method === 'POST' && c.body.last_page === 1)`), 'page 1 saved');
   });
 
   await t.test('late note save cannot overwrite another page draft', async () => {
     await open();
+    await openNotes();
     await until(() => evaluate('document.querySelector("textarea").value === "Note page 1"'), 'page one note');
     await evaluate('window.holdNote = true; document.querySelector("form").requestSubmit()');
     await until(() => evaluate('Boolean(window.pending.note)'), 'pending note save');
@@ -177,6 +239,7 @@ test('Reader browser regressions', { skip: available ? false : 'Needs Chrome and
     await evaluate('window.pending.note()');
     await new Promise(r => setTimeout(r, 100));
     assert.equal(await evaluate('document.querySelector("textarea").value'), 'Note page 2');
+    await evaluate('window.holdNote = false; true');
   });
 
   await t.test('switching books with equal page counts keeps scroll tracking', async () => {
@@ -188,12 +251,6 @@ test('Reader browser regressions', { skip: available ? false : 'Needs Chrome and
     assert.match(await evaluate('document.querySelector("header").innerText'), /Hal\. 2\/3/);
   });
 
-  // Long fixture (content 3): 12 pages, pages 4/8/12 landscape.
-  const slot = n => `document.querySelector('[data-page="${n}"]')`;
-  const header = re => evaluate(`${re}.test(document.querySelector('header').innerText)`);
-  const slotTop = n => evaluate(`${slot(n)}.getBoundingClientRect().top - document.querySelector('main').getBoundingClientRect().top`);
-  const heights = () => evaluate(`[...document.querySelectorAll('[data-page]')].map(el => Math.round(el.getBoundingClientRect().height))`);
-  const noteReads = () => evaluate(`window.calls.filter(c => c.path.startsWith('/api/activity/notes/')).map(c => c.search)`);
 
   await t.test('page slots keep identical geometry when canvases are evicted', async () => {
     await open('?content=4', 60);
@@ -217,46 +274,31 @@ test('Reader browser regressions', { skip: available ? false : 'Needs Chrome and
     await new Promise(r => setTimeout(r, 800));
     assert.ok(Math.abs(await slotTop(9) - 24) <= 1, 'restored page must not drift after neighbours render');
     assert.ok(await header('/Hal\\. 9\\/12/'));
-    assert.equal(await evaluate(`window.calls.filter(c => c.path === '/api/activity/reading-progress').length`), 0);
+    assert.equal(await evaluate(`${progressSaves()}.length`), 0);
     await evaluate(`${slot(10)}.scrollIntoView()`);
-    await until(() => evaluate(`window.calls.some(c => c.path === '/api/activity/reading-progress' && c.body.last_page === 10)`), 'progress saved for page 10');
+    await until(() => evaluate(`window.calls.some(c => c.path === '/api/activity/reading-progress' && c.method === 'POST' && c.body.last_page === 10)`), 'progress saved for page 10');
   });
 
-  await t.test('rapid scrolling loads notes only for the page it settles on', async () => {
+  await t.test('rapid scrolling never refetches notes; the draft follows the settled page', async () => {
     await open('?content=3', 12);
+    await openNotes();
     await until(() => evaluate(`document.querySelector('textarea').value === 'Note page 1'`), 'page one note');
-    // Schedule the gesture in the browser: CDP round trips under load can turn
-    // a nominal 50ms pause into a settled page and legitimately trigger notes.
+    const reads = (await noteReads()).length;
     await evaluate(`(async () => {
-      window.calls.length = 0;
       for (let p = 2; p <= 7; p++) {
         document.querySelector('[data-page="' + p + '"]').scrollIntoView();
         await new Promise(resolve => setTimeout(resolve, 50));
       }
     })()`);
     await until(() => evaluate(`document.querySelector('textarea').value === 'Note page 7'`), 'settled page note');
-    assert.deepEqual(await noteReads(), ['?page_number=7']);
-  });
-
-  await t.test('in-flight notes request for a page left behind is aborted', async () => {
-    await open('?content=3', 12);
-    await until(() => evaluate(`document.querySelector('textarea').value === 'Note page 1'`), 'page one note');
-    await evaluate(`window.holdNotesRead = true; ${slot(2)}.scrollIntoView()`);
-    await until(() => evaluate('Boolean(window.signals[2])'), 'page two request in flight');
-    assert.equal(await evaluate('window.signals[2].aborted'), false);
-    await evaluate(`${slot(3)}.scrollIntoView()`);
-    await until(() => evaluate('window.signals[2].aborted'), 'stale page two request aborted');
-    await until(() => evaluate('Boolean(window.signals[3])'), 'page three request');
-    assert.equal(await evaluate('window.signals[3].aborted'), false);
-    await evaluate('window.holdNotesRead = false; window.pending.notesRead()');
-    await until(() => evaluate(`document.querySelector('textarea').value === 'Note page 3'`), 'page three note');
+    assert.equal((await noteReads()).length, reads);
   });
 
   await t.test('toggling the notes sidebar keeps the reading position', async () => {
     await open('?content=3&saved=6', 12);
     await until(() => header('/Hal\\. 6\\/12/'), 'restored page 6');
     await new Promise(r => setTimeout(r, 300));
-    await evaluate(`document.querySelector('button[title="Tutup panel catatan"]').click()`);
+    await openNotes();
     await new Promise(r => setTimeout(r, 1000));
     assert.ok(await header('/Hal\\. 6\\/12/'));
     assert.ok(Math.abs(await slotTop(6) - 24) <= 3, 'page 6 must stay at the top after the width change');
@@ -448,25 +490,26 @@ test('Reader browser regressions', { skip: available ? false : 'Needs Chrome and
 
   await t.test('reaching the bottom activates a short final page and saves 100% progress', async () => {
     await open('?content=6', 6);
-    await evaluate(`const m = document.querySelector('main'); m.scrollTop = m.scrollHeight; true`);
+    await evaluate(`window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); true`);
     await until(() => header('/Hal\\. 6\\/6/'), 'final page active at the bottom');
     assert.ok(await header('/100%/'));
-    await until(() => evaluate(`window.calls.some(c => c.path === '/api/activity/reading-progress' && c.body.last_page === 6)`), 'progress saved for final page');
+    await until(() => evaluate(`window.calls.some(c => c.path === '/api/activity/reading-progress' && c.method === 'POST' && c.body.last_page === 6)`), 'progress saved for final page');
     // Leaving the bottom hands tracking back to the centre line.
-    await evaluate(`document.querySelector('main').scrollTop -= 400; true`);
+    await evaluate(`window.scrollBy({ top: -400, behavior: 'instant' }); true`);
     await until(() => header('/Hal\\. 5\\/6/'), 'page 5 active again after scrolling up');
   });
 
   await t.test('sidebar toggle rescales canvases without re-rendering or hiding them', async () => {
     await open('?content=3&saved=6', 12);
     await until(() => header('/Hal\\. 6\\/12/'), 'restored page 6');
+    await showToolbar();
     await until(() => evaluate(`!!${slot(6)}.querySelector('canvas') && getComputedStyle(${slot(6)}.querySelector('canvas')).visibility !== 'hidden'`), 'page 6 painted');
     const result = await evaluate(`new Promise(resolve => {
       const canvas = ${slot(6)}.querySelector('canvas');
       const width = canvas.width;
       let hiddenFrames = 0;
       const start = performance.now();
-      document.querySelector('button[title="Tutup panel catatan"]').click();
+      document.querySelector('button[title="Buka panel catatan"]').click();
       (function sample() {
         const current = ${slot(6)}.querySelector('canvas');
         if (!current || getComputedStyle(current).visibility === 'hidden') hiddenFrames++;

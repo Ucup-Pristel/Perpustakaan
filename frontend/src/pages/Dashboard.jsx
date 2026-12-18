@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronRight, FileText, Loader2, StickyNote } from 'lucide-react'
+import { BookOpen, ChevronRight, FileText, Heart, Loader2, StickyNote } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useUserLibrary } from '../context/UserLibraryContext'
 import { apiFetch } from '../lib/api'
+import BookCard from '../components/library/BookCard'
 
 function formatDate(value) {
   return value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(value)) : ''
@@ -11,6 +13,7 @@ function formatDate(value) {
 export default function Dashboard() {
   const { token, user } = useAuth()
   const navigate = useNavigate()
+  const { favorites, refresh: refreshUserLibrary } = useUserLibrary()
   const [summary, setSummary] = useState({ recent_reads: [], my_notes: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -41,8 +44,9 @@ export default function Dashboard() {
     }
 
     load()
+    refreshUserLibrary()
     return () => { cancelled = true; controller.abort() }
-  }, [navigate, token])
+  }, [navigate, refreshUserLibrary, token])
 
   if (loading) {
     return <main className="min-h-screen bg-orange-50 flex justify-center pt-24"><Loader2 className="animate-spin text-amber-600" /></main>
@@ -70,15 +74,28 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {summary.recent_reads.map(item => (
                 <article key={item.content_id} className="bg-white rounded-2xl border border-orange-100 shadow-sm p-5 flex flex-col">
-                  <span className="text-xs font-semibold text-amber-700">Level {item.level || '-'}</span>
-                  <h3 className="font-sans font-bold text-amber-900 mt-2">{item.title}</h3>
+                  <h3 className="font-sans font-bold text-amber-900">{item.title}</h3>
                   <p className="text-sm text-gray-600 mt-1">{item.author || 'Materi ucup-edu-lib'}</p>
                   <p className="text-xs text-gray-500 mt-3">Terakhir dibaca {formatDate(item.updated_at)}</p>
                   <Link to={`/read/${item.content_id}`} className="mt-4 inline-flex items-center justify-center gap-1 rounded-lg bg-amber-500 py-2 text-sm font-medium text-white hover:bg-amber-600">
-                    Lanjutkan <ChevronRight size={16} />
+                    Lanjutkan dari hal. {item.last_page_read || 1} <ChevronRight size={16} />
                   </Link>
                 </article>
               ))}
+            </div>
+          )}
+        </section>
+
+        <section className="mb-10">
+          <div className="flex items-center gap-2 mb-4 text-amber-900">
+            <Heart size={22} />
+            <h2 className="text-xl font-bold">Favorit</h2>
+          </div>
+          {favorites.length === 0 ? (
+            <Empty icon={<Heart size={24} />} text="Belum ada favorit. Tandai buku dengan ikon hati di perpustakaan atau saat membaca." />
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6" data-favorites="">
+              {favorites.map(book => <BookCard key={book.id} content={book} />)}
             </div>
           )}
         </section>

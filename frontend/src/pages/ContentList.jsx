@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, BookOpen, ChevronRight, Loader2, AlertTriangle } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import { useUserLibrary } from '../context/UserLibraryContext'
 import { apiFetch } from '../lib/api'
 
 /**
@@ -32,10 +32,9 @@ function Progress({ pct, lastPage }) {
 
 export default function ContentList() {
   const { fieldId } = useParams()
-  const { token } = useAuth()
+  const { lastPage: lastPageOf, refresh: refreshUserLibrary } = useUserLibrary()
   const [contents, setContents] = useState([])
   const [field, setField] = useState(null)
-  const [progress, setProgress] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -55,20 +54,6 @@ export default function ContentList() {
         if (cancelled) return
         setContents(contentJson.data || [])
         setField((fieldsJson?.data || []).find(item => String(item.id) === String(fieldId)) || null)
-
-        if (token && contentJson.data?.length) {
-          // ponytail: masih satu request per konten (N+1). Batasi ke endpoint
-          // batch kalau daftar per bidang tumbuh besar.
-          // .catch per item: satu progress gagal tidak boleh menggagalkan
-          // seluruh halaman (dulu Promise.all ikut reject).
-          const entries = await Promise.all(contentJson.data.map(async content => {
-            const json = await apiFetch(`/api/activity/progress/${content.id}`, {
-              token, signal: controller.signal,
-            }).catch(() => null)
-            return [content.id, json?.data?.last_page_read || 0]
-          }))
-          if (!cancelled) setProgress(Object.fromEntries(entries))
-        }
       } catch (err) {
         if (!cancelled && err.name !== 'AbortError') setError(err.message || 'Gagal memuat data')
       } finally {
@@ -76,8 +61,9 @@ export default function ContentList() {
       }
     }
     load()
+    refreshUserLibrary()
     return () => { cancelled = true; controller.abort() }
-  }, [fieldId, token])
+  }, [fieldId, refreshUserLibrary])
 
   return (
     <main className="min-h-screen bg-orange-50 px-4 sm:px-6 py-8">
@@ -104,7 +90,7 @@ export default function ContentList() {
         {!loading && !error && contents.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {contents.map(content => {
-              const lastPage = Number(progress[content.id]) || 0
+              const lastPage = lastPageOf(content.id)
               const totalPages = Number(content.page_count) || 0
               // Persen hanya dihitung kalau page_count diketahui. Divisor tetap
               // (dulu /22) menghasilkan angka yang salah untuk hampir semua buku.
@@ -135,7 +121,7 @@ export default function ContentList() {
                       lalu langsung menampilkan error. */}
                   {content.content_type === 'pdf' && content.file_url ? (
                     <Link to={`/read/${content.id}`} className="mt-4 inline-flex justify-center items-center gap-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg py-2 text-sm font-medium">
-                      Buka materi <ChevronRight size={16} />
+                      {lastPage ? `Lanjutkan dari hal. ${lastPage}` : 'Buka materi'} <ChevronRight size={16} />
                     </Link>
                   ) : content.source_url ? (
                     <a href={content.source_url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex justify-center items-center gap-1 rounded-lg border border-amber-300 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50">

@@ -137,9 +137,9 @@ dc "$SRC" run --rm --no-deps -e CONFIRM_PROD_DB=edulib api node scripts/migrate-
 grep 'pending: 0' "$WORK/out" > /dev/null || fail "migration incomplete"
 ok "migrate-prod latest applied"
 dc "$SRC" run --rm --no-deps api node scripts/migrate-prod.js status > "$WORK/out" || fail "migrate status"
-grep 'selesai: 5, pending: 0' "$WORK/out" > /dev/null || fail "migrate status: $(cat "$WORK/out")"
-[ "$(q "$SRC" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = 11 ] || fail "table ownership"
-ok "schema: 5 migrations, 11 tables owned by app role"
+grep 'selesai: 6, pending: 0' "$WORK/out" > /dev/null || fail "migrate status: $(cat "$WORK/out")"
+[ "$(q "$SRC" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = 12 ] || fail "table ownership"
+ok "schema: 6 migrations, 12 tables owned by app role"
 
 # ---------------- 4. Synthetic data on source (gaps: sequence ahead of max id) ----------------
 dc "$SRC" run --rm --no-deps -e ADMIN_EMAIL=admin@example.test -e ADMIN_NAME='Admin Sintetis' -e ADMIN_PASSWORD \
@@ -154,8 +154,8 @@ INSERT INTO fields (slug, name, sort_order, is_active) VALUES ('tech', 'Teknolog
 DELETE FROM fields WHERE slug = 'tmp';
 INSERT INTO sub_fields (field_id, slug, name) SELECT id, 'web', 'Web' FROM fields WHERE slug = 'tech';
 INSERT INTO sub_fields (field_id, slug, name) SELECT id, 'design', 'Desain' FROM fields WHERE slug = 'art';
-INSERT INTO contents (sub_field_id, title, author, is_featured, tags, level)
-  SELECT id, 'Buku ' || n, 'Penulis ' || n, n = 1, 'a,b', n FROM sub_fields, generate_series(1, 3) n WHERE slug = 'web';
+INSERT INTO contents (sub_field_id, title, author, is_featured, tags)
+  SELECT id, 'Buku ' || n, 'Penulis ' || n, n = 1, 'a,b' FROM sub_fields, generate_series(1, 3) n WHERE slug = 'web';
 DELETE FROM contents WHERE title = 'Buku 3';
 INSERT INTO content_paths (sub_field_id, from_content_id, to_content_id, path_type)
   SELECT s.id, min(c.id), max(c.id), 'next' FROM sub_fields s, contents c WHERE s.slug = 'web' GROUP BY s.id;
@@ -163,12 +163,14 @@ INSERT INTO notes (user_id, content_id, page_number, note_text)
   SELECT u.id, c.id, 2, 'catatan ✓ sintetis' FROM users u, contents c WHERE u.email = 'member@example.test' AND c.title = 'Buku 1';
 INSERT INTO reading_progress (user_id, content_id, last_page)
   SELECT u.id, c.id, 12 FROM users u, contents c WHERE u.email = 'member@example.test' AND c.title = 'Buku 2';
+INSERT INTO favorites (user_id, content_id)
+  SELECT u.id, c.id FROM users u, contents c WHERE u.email = 'member@example.test' AND c.title = 'Buku 1';
 INSERT INTO user_progress (user_id, content_id, last_page_read, status)
   SELECT u.id, c.id, 3, 'done' FROM users u, contents c WHERE u.email = 'admin@example.test' AND c.title = 'Buku 1';
 INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
   SELECT id, repeat('a', 64), now() + interval '1 hour' FROM users WHERE email = 'member@example.test';
 COMMIT;" > /dev/null || fail "synthetic data"
-ok "synthetic data inserted (all 9 app tables, id gaps)"
+ok "synthetic data inserted (all 10 app tables, id gaps)"
 
 # ---------------- 5. Backup + restore test on source ----------------
 BACKUP="$(pgp "$SRC" backup 2> "$WORK/backup.log")" || { cat "$WORK/backup.log" >&2; fail "backup"; }
@@ -185,7 +187,7 @@ pgp "$SRC" verify "$BACKUP" 2> "$WORK/verify.log" || { cat "$WORK/verify.log" >&
 [ "$(q "$SRC" "SELECT count(*) FROM pg_database WHERE datname LIKE 'edulib_verify_%';")" = 0 ] || fail "verify left scratch DB"
 ok "verify: restored into throwaway DB, sequences/constraints ok, scratch DB dropped"
 pgp "$SRC" report > "$WORK/src.report" 2> /dev/null || fail "src report"
-grep -c '^table|' "$WORK/src.report" | grep -x 11 > /dev/null || fail "src report tables"
+grep -c '^table|' "$WORK/src.report" | grep -x 12 > /dev/null || fail "src report tables"
 dc "$SRC" stop > /dev/null   # old VPS kept intact (volume preserved) as rollback option
 
 # ---------------- 6. Destination: guarded restore ----------------
@@ -226,8 +228,8 @@ ok "duplicate restore refused (destination not empty)"
 # ---------------- 7. Integrity: rows, md5, ids, sequences, FKs ----------------
 pgp "$DST" report > "$WORK/dst.report" 2> /dev/null || fail "dst report"
 diff "$WORK/src.report" "$WORK/dst.report" || fail "dst != src (rows/md5/sequences/constraints)"
-ok "dst report identical to src: 11 tables rows+md5, $(grep -c '^seq|' "$WORK/dst.report") sequences, constraints"
-[ "$(q "$DST" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = 11 ] || fail "restored ownership"
+ok "dst report identical to src: 12 tables rows+md5, $(grep -c '^seq|' "$WORK/dst.report") sequences, constraints"
+[ "$(q "$DST" "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user;")" = 12 ] || fail "restored ownership"
 grep -E '^constraints\|f\|' "$WORK/dst.report" | grep -E '^constraints\|f\|[1-9][0-9]*\|0$' > /dev/null || fail "no validated FKs"
 q "$DST" "BEGIN; INSERT INTO notes (user_id, content_id, page_number, note_text) VALUES (999999, 1, 1, 'x'); ROLLBACK;" > /dev/null 2>&1 \
   && fail "FK not enforced after restore"

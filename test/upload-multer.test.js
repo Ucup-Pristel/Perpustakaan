@@ -64,7 +64,7 @@ const png = (size) => new Blob([Buffer.concat([PNG, Buffer.alloc(size - PNG.leng
 
 test.before(async () => {
   await db('users').insert({ id: 1, email: 'admin@upload.test', password_hash: 'x', full_name: 'Admin', role: 'admin' });
-  await db('contents').insert({ id: 1, title: 'Cover target', content_type: 'pdf', file_url: '/pdfs/a.pdf', level: 1 });
+  await db('contents').insert({ id: 1, title: 'Cover target', content_type: 'pdf', file_url: '/pdfs/a.pdf' });
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });

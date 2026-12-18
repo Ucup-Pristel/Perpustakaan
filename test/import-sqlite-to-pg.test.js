@@ -61,11 +61,12 @@ async function makeSource(name, mutate = async () => {}) {
     await put('fields', [{ id: 1, slug: 'tech', name: 'Teknologi', is_active: true }, { id: 3, slug: 'art', name: 'Seni', is_active: false, sort_order: 2 }]);
     await put('sub_fields', [{ id: 2, field_id: 1, slug: 'web', name: 'Web' }, { id: 5, field_id: 3, slug: 'design', name: 'Desain', parent_id: 2 }]);
     await put('contents', [
-      { id: 7, sub_field_id: 2, title: 'Buku A', is_featured: true, cover_url: 'https://cdn.example.test/a.jpg', tags: 'a,b', level: 1 },
+      { id: 7, sub_field_id: 2, title: 'Buku A', is_featured: true, cover_url: 'https://cdn.example.test/a.jpg', tags: 'a,b' },
       { id: 9, sub_field_id: null, title: 'Buku B', is_featured: false, updated_at: '2026-03-04T05:06:07.890Z' },
     ]);
     await db('notes').insert({ id: 3, user_id: 4, content_id: 7, page_number: 2, note_text: 'catatan ✓', updated_at: null });
     await db('reading_progress').insert({ id: 6, user_id: 4, content_id: 9, last_page: 12 });
+    await db('favorites').insert({ id: 5, user_id: 4, content_id: 7 });
     await db('user_progress').insert({ id: 2, user_id: 1, content_id: 7, last_page_read: 3, status: 'done' });
     await db('password_reset_tokens').insert({ id: 8, user_id: 4, token_hash: 'a'.repeat(64), expires_at: new Date(Date.UTC(2026, 10, 1)), used_at: null });
     // id terbesar yang pernah dipakai users = 10 (baris 5..10 sudah dihapus).
@@ -167,7 +168,7 @@ test('apply imports every table with ids, hashes, booleans, timestamps, FKs; seq
     assert.equal(res.applied, true);
     assert.deepEqual(await counts(db), {
       users: 2, fields: 2, sub_fields: 2, contents: 2, content_paths: 0,
-      notes: 1, reading_progress: 1, user_progress: 1, password_reset_tokens: 1,
+      notes: 1, reading_progress: 1, favorites: 1, user_progress: 1, password_reset_tokens: 1,
     });
     const users = await db('users').orderBy('id');
     assert.deepEqual(users.map((u) => [u.id, u.email, u.password_hash, u.role, u.session_version]),
@@ -333,7 +334,7 @@ test('real PostgreSQL: readiness, baseline indexes and legacy cover migration ro
     // Simulate an existing PostgreSQL installation that already recorded the
     // old baseline but never received its SQLite-only indexes.
     const repair = '20261116000001_ensure_catalog_indexes.js';
-    for (const name of ['contents_sub_field_level_idx', 'notes_user_idx', 'reading_progress_user_idx']) {
+    for (const name of ['notes_user_idx', 'reading_progress_user_idx']) {
       await db.raw('DROP INDEX ??', [name]);
     }
     await db('knex_migrations').where({ name: repair }).del();
@@ -342,7 +343,7 @@ test('real PostgreSQL: readiness, baseline indexes and legacy cover migration ro
     assert.deepEqual(applied, [repair]);
     assert.equal(await isReady(db), true);
     const indexes = await db('pg_indexes').where({ schemaname: 'public' }).pluck('indexname');
-    for (const name of ['contents_sub_field_level_idx', 'notes_user_idx', 'reading_progress_user_idx']) {
+    for (const name of ['notes_user_idx', 'reading_progress_user_idx']) {
       assert.ok(indexes.includes(name), name);
     }
     await db.schema.alterTable('contents', t => t.text('cover_image_url'));

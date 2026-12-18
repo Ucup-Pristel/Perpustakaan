@@ -67,13 +67,13 @@ dc exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -q -U "$APP_DB_USER" -d "$
 INSERT INTO fields (slug, name, sort_order) SELECT 'bidang-' || n, 'Bidang ' || n, n FROM generate_series(1, 8) n;
 INSERT INTO sub_fields (field_id, slug, name, sort_order)
   SELECT 1 + n % 8, 'sub-' || n, 'Sub Bidang ' || n, n FROM generate_series(1, 40) n;
-INSERT INTO contents (sub_field_id, title, author, description, level, content_type, file_url, cover_url, tags)
+INSERT INTO contents (sub_field_id, title, author, description, content_type, file_url, cover_url, tags)
   SELECT 1 + n % 40,
          (ARRAY['Pengantar','Dasar','Praktik','Analisis','Teori'])[1 + n % 5] || ' ' ||
          (ARRAY['Komputer','Pemasaran','Algoritma','Jaringan','Desain','Matematika','Basis Data'])[1 + n % 7] || ' ' || n,
          'Penulis ' || n % 90,
          'Buku ini membahas konsep, contoh kasus, dan latihan untuk pembaca umum. Jilid ' || n || '.',
-         1 + n % 4, 'pdf', '/pdfs/' || n || '.pdf', '/covers/' || n || '.png', '["umum","belajar"]'
+         'pdf', '/pdfs/' || n || '.pdf', '/covers/' || n || '.png', '["umum","belajar"]'
   FROM generate_series(1, $BOOKS) n;
 ANALYZE;
 SQL

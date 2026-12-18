@@ -4,6 +4,7 @@
 const router = require('express').Router();
 const auth = require('../middleware/authMiddleware');
 const db = require('../models/db');
+const { formatContent, toPublicUrl } = require('../helpers/contentUrls');
 
 function validContentId(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return null;
@@ -49,6 +50,23 @@ async function getProgress(req, res) {
   }
 }
 
+// Semua progress milik user, terbaru dulu, beserta data buku untuk kartu
+// ("Baru saja dibaca" dan tombol "Lanjutkan dari hal. X").
+async function listProgress(req, res) {
+  try {
+    const rows = await db('reading_progress as progress')
+      .join('contents', 'progress.content_id', 'contents.id')
+      .where('progress.user_id', req.user.id)
+      .orderBy([{ column: 'progress.updated_at', order: 'desc' }, { column: 'progress.id', order: 'desc' }])
+      .select('contents.*', 'progress.last_page', 'progress.updated_at as progress_updated_at');
+    res.json({ status: 'success', data: rows.map(formatContent) });
+  } catch (err) {
+    console.error('[reading-progress:list]', err);
+    res.status(500).json({ status: 'error', message: 'Gagal mengambil progress' });
+  }
+}
+
+router.get('/reading-progress', auth, listProgress);
 router.post('/reading-progress', auth, saveProgress);
 router.get('/reading-progress/:content_id', auth, getProgress);
 // Kompatibilitas kontrak Reader lama.
@@ -125,6 +143,52 @@ router.delete('/notes/:id', auth, async (req, res) => {
   }
 });
 
+// Favorit: daftar buku yang ditandai user, terbaru dulu.
+router.get('/favorites', auth, async (req, res) => {
+  try {
+    const rows = await db('favorites')
+      .join('contents', 'favorites.content_id', 'contents.id')
+      .where('favorites.user_id', req.user.id)
+      .orderBy([{ column: 'favorites.created_at', order: 'desc' }, { column: 'favorites.id', order: 'desc' }])
+      .select('contents.*', 'favorites.created_at as favorited_at');
+    res.json({ status: 'success', data: rows.map(formatContent) });
+  } catch (err) {
+    console.error('[favorites:list]', err);
+    res.status(500).json({ status: 'error', message: 'Gagal mengambil favorit' });
+  }
+});
+
+// PUT idempoten: menandai buku yang sudah favorit tetap sukses.
+router.put('/favorites/:content_id', auth, async (req, res) => {
+  try {
+    const content_id = validContentId(req.params.content_id);
+    if (!content_id) return res.status(400).json({ status: 'error', message: 'content_id tidak valid' });
+    if (!await db('contents').where('id', content_id).first('id')) {
+      return res.status(404).json({ status: 'error', message: 'Konten tidak ditemukan' });
+    }
+    await db('favorites')
+      .insert({ user_id: req.user.id, content_id, created_at: new Date().toISOString() })
+      .onConflict(['user_id', 'content_id'])
+      .ignore();
+    res.json({ status: 'success', data: { content_id, favorite: true } });
+  } catch (err) {
+    console.error('[favorites:put]', err);
+    res.status(500).json({ status: 'error', message: 'Gagal menyimpan favorit' });
+  }
+});
+
+router.delete('/favorites/:content_id', auth, async (req, res) => {
+  try {
+    const content_id = validContentId(req.params.content_id);
+    if (!content_id) return res.status(400).json({ status: 'error', message: 'content_id tidak valid' });
+    await db('favorites').where({ user_id: req.user.id, content_id }).del();
+    res.json({ status: 'success', data: { content_id, favorite: false } });
+  } catch (err) {
+    console.error('[favorites:delete]', err);
+    res.status(500).json({ status: 'error', message: 'Gagal menghapus favorit' });
+  }
+});
+
 router.get('/summary', auth, async (req, res) => {
   try {
     const [recent_reads, my_notes] = await Promise.all([
@@ -132,13 +196,17 @@ router.get('/summary', auth, async (req, res) => {
         .join('contents as content', 'progress.content_id', 'content.id')
         .where('progress.user_id', req.user.id)
         .orderBy('progress.updated_at', 'desc')
-        .select('content.id as content_id', 'content.title', 'content.author', 'content.description', 'content.level', 'progress.last_page as last_page_read', 'progress.updated_at'),
+        .select('content.id as content_id', 'content.title', 'content.author', 'content.description', 'content.content_type', 'content.file_url', 'content.cover_url', 'progress.last_page as last_page_read', 'progress.updated_at'),
       db('notes as note')
         .join('contents as content', 'note.content_id', 'content.id')
         .where('note.user_id', req.user.id)
         .orderBy('note.updated_at', 'desc')
-        .select('note.id', 'note.content_id', 'note.page_number', 'note.note_text', 'note.created_at', 'note.updated_at', 'content.title', 'content.author', 'content.level'),
+        .select('note.id', 'note.content_id', 'note.page_number', 'note.note_text', 'note.created_at', 'note.updated_at', 'content.title', 'content.author'),
     ]);
+    for (const read of recent_reads) {
+      read.cover_url = toPublicUrl(read.cover_url);
+      read.file_url = toPublicUrl(read.file_url);
+    }
     res.json({ status: 'success', data: { recent_reads, my_notes } });
   } catch (err) {
     console.error('[activity:summary]', err);

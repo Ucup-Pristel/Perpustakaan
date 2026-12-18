@@ -38,7 +38,7 @@ const MIGRATIONS_DIR = path.resolve(__dirname, '../database/migrations');
 // Urutan dependensi FK (parent dulu). Dicek ulang terhadap FK target saat jalan.
 const TABLES = [
   'users', 'fields', 'sub_fields', 'contents', 'content_paths',
-  'notes', 'reading_progress', 'user_progress', 'password_reset_tokens',
+  'notes', 'reading_progress', 'favorites', 'user_progress', 'password_reset_tokens',
 ];
 const SKIP = new Set(['knex_migrations', 'knex_migrations_lock', 'sqlite_sequence']);
 const CHUNK = 500;

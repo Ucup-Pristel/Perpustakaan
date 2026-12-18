@@ -27,9 +27,9 @@ const Knex = require('knex');
 const PgClient = require('knex/lib/dialects/postgres');
 
 const ROWS = [
-  { id: 1, title: 'Digital Marketing Dasar', author: 'Budi', tags: '["bisnis"]', level: 1, file_url: null, cover_url: null },
-  { id: 3, title: 'Strategi Brand', author: 'Sari', tags: '["MARKETING"]', level: 3, file_url: null, cover_url: null },
-  { id: 5, title: 'Marketing Lanjut', author: 'Dewi', tags: null, level: 4, file_url: '/pdfs/m.pdf', cover_url: null },
+  { id: 1, title: 'Digital Marketing Dasar', author: 'Budi', tags: '["bisnis"]', file_url: null, cover_url: null },
+  { id: 3, title: 'Strategi Brand', author: 'Sari', tags: '["MARKETING"]', file_url: null, cover_url: null },
+  { id: 5, title: 'Marketing Lanjut', author: 'Dewi', tags: null, file_url: '/pdfs/m.pdf', cover_url: null },
 ];
 const queries = [];
 
@@ -43,18 +43,16 @@ PgClient.prototype.acquireConnection = async () => ({ __stub: true });
 PgClient.prototype.releaseConnection = async () => {};
 PgClient.prototype._query = async function _query(connection, obj) {
   queries.push({ sql: obj.sql, bindings: obj.bindings });
-  const m = obj.sql.match(/^select \* from "contents" where \((.+?)\)( and "level" in \(([^)]+)\))? order by "level" asc, "id" asc limit \$(\d+)$/);
+  const m = obj.sql.match(/^select \* from "contents" where \((.+?)\) order by "id" asc limit \$(\d+)$/);
   if (!m) throw new Error(`Query tak terduga di stub pg: ${obj.sql}`);
   const at = (ph) => obj.bindings[Number(ph.slice(1)) - 1];
   const conds = m[1].split(' or ').map((c) => {
     const [, col, op, ph] = c.match(/^"(\w+)" (like|ilike) (\$\d+)$/);
     return { col, re: likeToRegExp(at(ph), op === 'ilike') };
   });
-  const levels = m[3] ? m[3].split(', ').map(at) : null;
   const rows = ROWS
     .filter((r) => conds.some(({ col, re }) => r[col] !== null && re.test(r[col])))
-    .filter((r) => !levels || levels.includes(r.level))
-    .slice(0, at(`$${m[4]}`));
+    .slice(0, at(`$${m[2]}`));
   obj.response = { command: 'SELECT', rowCount: rows.length, rows };
   return obj;
 };
@@ -94,16 +92,16 @@ test('pg: mixed-case term finds title, author and tags matches regardless of cas
 test('pg: search SQL uses ILIKE with bound parameters for title, author and tags', async () => {
   await search('q=MaRkEtInG');
   assert.deepEqual(queries.at(-1), {
-    sql: 'select * from "contents" where ("title" ilike $1 or "author" ilike $2 or "tags" ilike $3) order by "level" asc, "id" asc limit $4',
+    sql: 'select * from "contents" where ("title" ilike $1 or "author" ilike $2 or "tags" ilike $3) order by "id" asc limit $4',
     bindings: ['%MaRkEtInG%', '%MaRkEtInG%', '%MaRkEtInG%', 50],
   });
 });
 
-test('pg: level filter and limit stay parameterized and keep response shape', async () => {
-  const { body } = await search('q=marketing&level=1,4&limit=1');
+test('pg: limit stays parameterized and keeps response shape', async () => {
+  const { body } = await search('q=marketing&limit=1');
   assert.deepEqual(queries.at(-1), {
-    sql: 'select * from "contents" where ("title" ilike $1 or "author" ilike $2 or "tags" ilike $3) and "level" in ($4, $5) order by "level" asc, "id" asc limit $6',
-    bindings: ['%marketing%', '%marketing%', '%marketing%', 1, 4, 1],
+    sql: 'select * from "contents" where ("title" ilike $1 or "author" ilike $2 or "tags" ilike $3) order by "id" asc limit $4',
+    bindings: ['%marketing%', '%marketing%', '%marketing%', 1],
   });
   assert.deepEqual(body.data.map((c) => c.id), [1]);
   assert.deepEqual(body.meta, { total: 1 });

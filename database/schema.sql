@@ -29,7 +29,6 @@ CREATE TABLE IF NOT EXISTS contents (
     title TEXT,
     author TEXT,
     description TEXT,
-    level INTEGER CHECK(level BETWEEN 1 AND 4),
     content_type TEXT,
     source_url TEXT,
     file_url TEXT,

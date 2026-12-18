@@ -89,7 +89,7 @@ router.get('/contents', async (req, res) => {
       .orderBy('c.id', 'desc')
       .select(
         'c.id', 'c.title', 'c.author', 'c.content_type',
-        'c.level', 'c.file_url', 'c.cover_url', 'c.created_at',
+        'c.file_url', 'c.cover_url', 'c.created_at',
         'sf.name as sub_field_name', 'f.name as field_name',
       );
     res.json({ status: 'success', data: rows });
@@ -130,7 +130,7 @@ router.post(
         return res.status(400).json({ status: 'error', message: 'Cover bukan JPG/PNG yang valid' });
       }
 
-      const { title, author, description, sub_field_id, level, language } = req.body;
+      const { title, author, description, sub_field_id, language } = req.body;
       if (!title?.trim()) return res.status(400).json({ status: 'error', message: 'Judul diperlukan' });
 
       // Metadata divalidasi SEBELUM upload — gagal di sini berarti tidak ada
@@ -146,14 +146,6 @@ router.post(
         const exists = await db('sub_fields').where('id', subFieldId).first('id');
         if (!exists) {
           return res.status(400).json({ status: 'error', message: 'sub_field_id tidak ditemukan' });
-        }
-      }
-
-      let levelNum = 1;
-      if (level !== undefined && String(level).trim() !== '') {
-        levelNum = Number(level);
-        if (!Number.isInteger(levelNum) || levelNum < 1 || levelNum > 4) {
-          return res.status(400).json({ status: 'error', message: 'level harus 1-4' });
         }
       }
 
@@ -182,7 +174,6 @@ router.post(
           author:       author?.trim().slice(0, 255) || null,
           description:  description?.trim() || null,
           sub_field_id: subFieldId,
-          level:        levelNum,
           language:     lang,
           content_type: 'pdf',
           file_url:     fileUrl,

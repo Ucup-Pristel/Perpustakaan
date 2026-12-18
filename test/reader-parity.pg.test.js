@@ -78,7 +78,6 @@ test('reader answers exactly like Express', { skip, timeout: 120000 }, async (t)
     title: `${TITLES[n % TITLES.length]}${n % 3 ? ` ${n}` : ''}`,
     author: n % 4 ? `Budi ${n % 9}` : null,
     description: [null, '', ' ', 'Buku "pengantar"\nuntuk pemula\u0001', 'Contoh kasus dan latihan'][n % 5],
-    level: n % 13 ? 1 + (n % 4) : null,
     content_type: 'pdf',
     source_url: n % 2 ? 'https://sumber.example/a' : null,
     file_url: [null, '', '/pdfs/a b.pdf', 'https://cdn.example/x.pdf'][n % 4],

@@ -9,14 +9,7 @@ import { apiFetch } from '../lib/api'
 // jadi upload bisa masuk kategori yang salah. Sekarang diambil dari
 // /api/subfields, dan backend juga memverifikasi ID-nya benar-benar ada.
 
-const LEVELS = [
-  { value: 1, label: 'Pemula' },
-  { value: 2, label: 'Menengah' },
-  { value: 3, label: 'Lanjutan' },
-  { value: 4, label: 'Ahli' },
-]
-
-const INIT = { title: '', author: '', description: '', sub_field_id: '', level: '1', language: 'id' }
+const INIT = { title: '', author: '', description: '', sub_field_id: '', language: 'id' }
 
 export default function AdminUpload() {
   const { token, user } = useAuth()
@@ -255,13 +248,6 @@ export default function AdminUpload() {
               {subFields.map(sf => (
                 <option key={sf.id} value={sf.id}>{sf.field_name} → {sf.name}</option>
               ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-amber-800 mb-1">Level</label>
-            <select value={form.level} onChange={set('level')} className="field">
-              {LEVELS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
             </select>
           </div>
 
