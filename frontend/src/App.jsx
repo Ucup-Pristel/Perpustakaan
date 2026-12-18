@@ -20,6 +20,8 @@ const ContentList = lazy(() => import('./pages/ContentList'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const SearchResults = lazy(() => import('./pages/SearchResults'))
 const AdminUpload = lazy(() => import('./pages/AdminUpload'))
+const AdminReview = lazy(() => import('./pages/AdminReview'))
+const Submit = lazy(() => import('./pages/Submit'))
 
 function PageLoader() {
   return (
@@ -36,18 +38,21 @@ function PageLoader() {
  * melihat backoffice lalu ditolak setiap aksinya.
  * Lokasi asal disimpan supaya setelah login pengguna kembali ke tujuannya.
  */
-function RequireAuth({ children, adminOnly = false }) {
-  const { isAuthenticated, isAdmin } = useAuth()
+function RequireAuth({ children, adminOnly = false, roles = null }) {
+  const { isAuthenticated, isAdmin, user } = useAuth()
   const location = useLocation()
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
-  if (adminOnly && !isAdmin) {
+  const allowed = adminOnly ? isAdmin : !roles || roles.includes(user?.role)
+  if (!allowed) {
     return (
       <main className="mx-auto max-w-lg px-4 py-20 text-center">
         <h1 className="text-xl font-bold text-amber-900">Akses ditolak</h1>
-        <p className="mt-2 text-sm text-gray-600">Halaman ini hanya untuk admin.</p>
+        <p className="mt-2 text-sm text-gray-600">
+          {adminOnly ? 'Halaman ini hanya untuk admin.' : 'Halaman ini untuk akun Community. Minta admin mengaktifkannya, lalu login ulang.'}
+        </p>
         <Link to="/" className="mt-4 inline-block text-sm font-semibold text-amber-700 hover:underline">
           Kembali ke beranda
         </Link>
@@ -72,7 +77,7 @@ function NotFound() {
 // Landing (route "/") punya navigasi sendiri; halaman aplikasi memakai Navbar aplikasi.
 // Memakai matchPath, bukan cek pathname mentah, supaya `/library` tidak ikut.
 // Reader (/read/:contentId) tampil tanpa Navbar: toolbar-nya sendiri, bisa disembunyikan.
-const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/field/:fieldId', '/dashboard', '/admin']
+const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/field/:fieldId', '/dashboard', '/admin', '/admin/review', '/kirim']
 
 function AppShell() {
   const { pathname } = useLocation()
@@ -96,6 +101,8 @@ function AppShell() {
           <Route path="/field/:fieldId" element={<ContentList />} />
           <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth adminOnly><AdminUpload /></RequireAuth>} />
+          <Route path="/admin/review" element={<RequireAuth adminOnly><AdminReview /></RequireAuth>} />
+          <Route path="/kirim" element={<RequireAuth roles={['community', 'admin']}><Submit /></RequireAuth>} />
           {/* Tanpa ini, URL salah hanya menampilkan navbar dan halaman kosong. */}
           <Route path="*" element={<NotFound />} />
         </Routes>

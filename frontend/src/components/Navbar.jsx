@@ -9,6 +9,8 @@ import {
   LogOut,
   Search,
   ShieldCheck,
+  Send,
+  ClipboardCheck,
   UserCircle2,
   X,
 } from 'lucide-react'
@@ -198,6 +200,16 @@ export default function Navbar() {
                   <Link role="menuitem" to="/dashboard" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay">
                     <LayoutDashboard className="h-4 w-4 text-clay-deep" aria-hidden="true" /> Dashboard
                   </Link>
+                  {(isAdmin || user.role === 'community') && (
+                    <Link role="menuitem" to="/kirim" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay">
+                      <Send className="h-4 w-4 text-clay-deep" aria-hidden="true" /> Kirim Buku
+                    </Link>
+                  )}
+                  {isAdmin && (
+                    <Link role="menuitem" to="/admin/review" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay">
+                      <ClipboardCheck className="h-4 w-4 text-clay-deep" aria-hidden="true" /> Antrean Review
+                    </Link>
+                  )}
                   {isAdmin && (
                     <Link role="menuitem" to="/admin" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-clay">
                       <ShieldCheck className="h-4 w-4 text-clay-deep" aria-hidden="true" /> Admin

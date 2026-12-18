@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, ImagePlus, LayoutDashboard, Loader2, Trash2, UploadCloud, Users } from 'lucide-react'
+import { BookOpen, ClipboardCheck, ImagePlus, LayoutDashboard, Loader2, Trash2, UploadCloud, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
+import BookMetaFields from '../components/BookMetaFields'
 
 // Daftar sub-bidang TIDAK di-hardcode lagi: ID di sini dulu ditebak (1-8) dan
 // dikirim apa adanya ke server. Setelah reseed/migration, ID bisa bergeser,
 // jadi upload bisa masuk kategori yang salah. Sekarang diambil dari
 // /api/subfields, dan backend juga memverifikasi ID-nya benar-benar ada.
 
-const INIT = { title: '', author: '', description: '', sub_field_id: '', language: 'id' }
+const INIT = { title: '', author: '', description: '', sub_field_id: '', language: 'id', license: '', source_name: '', source_url: '' }
 
 export default function AdminUpload() {
   const { token, user } = useAuth()
@@ -71,8 +72,6 @@ export default function AdminUpload() {
       })
     return () => { cancelled = true; controller.abort() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  function set(key) { return e => setForm(prev => ({ ...prev, [key]: e.target.value })) }
 
   function handleCoverChange(e) {
     const f = e.target.files[0] || null
@@ -186,6 +185,9 @@ export default function AdminUpload() {
         <div className="flex items-center gap-3">
           {/* Admin juga member: bacaan + catatan pribadi tetap di /dashboard,
               tidak diduplikasi di sini. */}
+          <Link to="/admin/review" className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:underline">
+            <ClipboardCheck className="w-3.5 h-3.5" /> Antrean Review
+          </Link>
           <Link to="/dashboard" className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:underline">
             <LayoutDashboard className="w-3.5 h-3.5" /> Dashboard Saya
           </Link>
@@ -224,40 +226,7 @@ export default function AdminUpload() {
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-semibold text-amber-800 mb-1">Judul <span className="text-red-500">*</span></label>
-            <input value={form.title} onChange={set('title')} placeholder="Judul buku" className="field" />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-amber-800 mb-1">Penulis / Author</label>
-            <input value={form.author} onChange={set('author')} placeholder="Nama penulis" className="field" />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-amber-800 mb-1">Deskripsi</label>
-            <textarea value={form.description} onChange={set('description')} rows={3} placeholder="Deskripsi singkat konten" className="field resize-none" />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-amber-800 mb-1">Bidang / Sub-bidang</label>
-            <select value={form.sub_field_id} onChange={set('sub_field_id')} className="field">
-              <option value="">
-                {subFields.length ? '— Pilih Sub-bidang —' : '— Memuat sub-bidang… —'}
-              </option>
-              {subFields.map(sf => (
-                <option key={sf.id} value={sf.id}>{sf.field_name} → {sf.name}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-amber-800 mb-1">Bahasa</label>
-            <select value={form.language} onChange={set('language')} className="field">
-              <option value="id">Indonesia</option>
-              <option value="en">English</option>
-            </select>
-          </div>
+          <BookMetaFields form={form} subFields={subFields} onChange={(key, value) => setForm(prev => ({ ...prev, [key]: value }))} />
 
           <div className="sm:col-span-2 flex justify-end">
             <button type="submit" disabled={loading}
@@ -364,7 +333,7 @@ export default function AdminUpload() {
           <Users className="w-5 h-5" /> Kelola Role ({users.length})
         </h2>
         <p className="text-xs text-amber-700 mb-5">
-          Hanya member dan admin. Perubahan role baru berlaku setelah user login ulang —
+          Member membaca, community bisa mengirim buku ke antrean review, admin mengelola semuanya. Perubahan role baru berlaku setelah user login ulang —
           role ikut tersimpan di dalam token.
         </p>
         {usersLoading ? (
@@ -406,6 +375,7 @@ export default function AdminUpload() {
                             aria-label={`Role ${u.email}`}
                           >
                             <option value="member">member</option>
+                            <option value="community">community</option>
                             <option value="admin">admin</option>
                           </select>
                           {roleBusyId === u.id && <Loader2 className="w-4 h-4 animate-spin text-amber-600" />}

@@ -11,6 +11,7 @@ const helmet = require('helmet');
 const jwt = require('jsonwebtoken');
 const auth = require('./middleware/auth');
 const { isAdmin } = require('./middleware/auth');
+const { isLicense } = require('./helpers/licenses');
 const db = require('./models/db');
 const { deleteFromR2 } = require('./utils/r2Uploader');
 const Fuse = require('fuse.js');
@@ -158,6 +159,7 @@ const fieldsRouter    = require('./routes/fields');
 const subfieldsRouter = require('./routes/subfields');
 const contentsRouter = require('./routes/contents');
 const adminRouter = require('./routes/admin');
+const submissionsRouter = require('./routes/submissions');
 
 app.use('/api/auth', authRouter);
 app.use('/api/activity', activityRouter);
@@ -245,8 +247,9 @@ app.use('/api/contents', contentsRouter);
 // POST /api/contents — protected
 app.post('/api/contents', auth, isAdmin, async (req, res) => {
   try {
-    const { sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at } = req.body;
-    const [{ id }] = await db('contents').insert({ sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at }).returning('id');
+    const { sub_field_id, title, author, description, content_type, source_url, source_name, license, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at } = req.body;
+    if (license != null && !isLicense(license)) return res.status(400).json({ status: 'error', message: 'Lisensi tidak dikenal' });
+    const [{ id }] = await db('contents').insert({ sub_field_id, title, author, description, content_type, source_url, source_name, license, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, created_at, updated_at }).returning('id');
     res.status(201).json({ status: 'success', message: 'Konten berhasil ditambahkan', data: { id } });
   } catch (err) {
     console.error(err);
@@ -257,8 +260,9 @@ app.post('/api/contents', auth, isAdmin, async (req, res) => {
 // PUT /api/contents/:id — protected
 app.put('/api/contents/:id', auth, isAdmin, async (req, res) => {
   try {
-    const { sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, updated_at } = req.body;
-    const count = await db('contents').where('id', req.params.id).update({ sub_field_id, title, author, description, content_type, source_url, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, updated_at });
+    const { sub_field_id, title, author, description, content_type, source_url, source_name, license, file_url, cover_url, tags, language, page_count, duration, difficulty_score, is_featured, updated_at } = req.body;
+    if (license != null && !isLicense(license)) return res.status(400).json({ status: 'error', message: 'Lisensi tidak dikenal' });
+    const count = await db('contents').where('id', req.params.id).update({ sub_field_id, title, author, description, content_type, source_url, source_name, license, file_url, cover_url, tags: Array.isArray(tags) ? JSON.stringify(tags) : tags, language, page_count, duration, difficulty_score, is_featured, updated_at });
     if (!count) return res.status(404).json({ status: 'error', message: 'Konten tidak ditemukan' });
     res.json({ status: 'success', message: 'Konten berhasil diperbarui' });
   } catch (err) {
@@ -290,6 +294,7 @@ app.delete('/api/contents/:id', auth, isAdmin, async (req, res) => {
 });
 
 app.use('/api/admin', adminRouter);
+app.use('/api/submissions', submissionsRouter);
 
 // 404 handler
 app.use((req, res) => {

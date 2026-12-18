@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # (knex_migrations + knex_migrations_lock included). Raise APP_TABLES when a
 # migration adds a table.
 MIGRATIONS=$(find "$ROOT/database/migrations" -maxdepth 1 -name '*.js' | wc -l | tr -d ' ')
-APP_TABLES=12
+APP_TABLES=13
 SRC=edulib-t11-src
 DST=edulib-t11-dst
 IMP=edulib-t11-imp   # first Docker VPS: one-time SQLite import path

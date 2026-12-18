@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { useUserLibrary } from '../context/UserLibraryContext'
 import { apiFetch } from '../lib/api'
+import { licenseLabel } from '../lib/licenses'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -696,6 +697,19 @@ function ReaderSession({ cid, token }) {
               ))}
             </div>
           </Document>
+        )}
+        {!loading && !error && content && (content.license || content.source_name || content.source_url) && (
+          <p className="mx-auto mt-6 max-w-5xl text-center text-xs text-gray-500">
+            {content.license && <>Lisensi: {licenseLabel(content.license)}</>}
+            {content.license && (content.source_name || content.source_url) && ' · '}
+            {(content.source_name || content.source_url) && (
+              <>Sumber:{' '}
+                {content.source_url
+                  ? <a href={content.source_url} target="_blank" rel="noreferrer noopener" className="text-amber-700 hover:underline">{content.source_name || content.source_url}</a>
+                  : content.source_name}
+              </>
+            )}
+          </p>
         )}
       </main>
 

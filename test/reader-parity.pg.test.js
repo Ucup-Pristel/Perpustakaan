@@ -87,6 +87,8 @@ test('reader answers exactly like Express', { skip, timeout: 120000 }, async (t)
     is_featured: [null, true, false][n % 3],
     created_at: `2026-0${1 + (n % 9)}-11T22:33:44.${String(n).padStart(3, '0')}Z`,
     updated_at: n % 2 ? null : '2026-09-12T00:30:55Z',
+    license: [null, 'CC-BY', 'public-domain'][n % 3],
+    source_name: n % 5 ? null : 'Proyek Gutenberg',
   })));
   await db.raw('ANALYZE');
 

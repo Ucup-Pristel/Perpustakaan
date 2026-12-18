@@ -168,7 +168,7 @@ test('apply imports every table with ids, hashes, booleans, timestamps, FKs; seq
     assert.equal(res.applied, true);
     assert.deepEqual(await counts(db), {
       users: 2, fields: 2, sub_fields: 2, contents: 2, content_paths: 0,
-      notes: 1, reading_progress: 1, favorites: 1, user_progress: 1, password_reset_tokens: 1,
+      notes: 1, reading_progress: 1, favorites: 1, user_progress: 1, password_reset_tokens: 1, submissions: 0,
     });
     const users = await db('users').orderBy('id');
     assert.deepEqual(users.map((u) => [u.id, u.email, u.password_hash, u.role, u.session_version]),

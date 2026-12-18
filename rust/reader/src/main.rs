@@ -70,6 +70,8 @@ struct Content {
     created_at: Option<DateTime<Utc>>,
     #[serde(serialize_with = "iso_date")]
     updated_at: Option<DateTime<Utc>>,
+    license: Option<String>,
+    source_name: Option<String>,
 }
 
 #[derive(FromRow, Serialize)]
