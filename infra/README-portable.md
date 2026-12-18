@@ -397,6 +397,24 @@ PDFs and covers are served from the R2 custom domain `media.edulib.id`, so Cloud
 
 Linking rule: a Google login whose verified email matches an existing password account links to it, turns off the old password and ends old sessions (a password signup never proved the email). The owner can set a password again through "Lupa password".
 
+## 10c. Book bot
+
+`bot/run.js` collects openly licensed books through official APIs and sends them to the review queue (`/admin/review`) as a Community account. Nothing reaches the library without an admin approval. Source today: Internet Archive (Advanced Search + Metadata API), only items whose `licenseurl` is a Creative Commons license or the Public Domain Mark. Every URL is checked against the host's `robots.txt`, requests to one host are at least `BOT_DELAY_MS` (default 3000) apart, and a book already sent once (approved or rejected) is never sent again.
+
+1. Register an account for the bot (for example `bot@edulib.id`) on the site, then set its role to `community` in Admin -> Users.
+2. Put `BOT_USER_EMAIL=bot@edulib.id` in `/opt/edulib/prod.env`.
+3. Dry run (downloads nothing, writes nothing):
+   ```bash
+   $DC run --rm api node bot/run.js --source archive --limit 10 --dry-run
+   ```
+4. Real run: drop `--dry-run`. Narrow the search with `--query`, using Internet Archive search syntax, for example `--query 'language:(ind OR Indonesian) AND subject:(sejarah)'`.
+5. Schedule (host crontab of the deploy user, daily 02:15):
+   ```
+   15 2 * * * cd /opt/edulib/prod-source && sudo docker compose --env-file /opt/edulib/prod.env -f infra/compose.prod.yaml run --rm api node bot/run.js --source archive --limit 20 >> /var/log/edulib-bot.log 2>&1
+   ```
+
+The bot's rules (sources, queries, limits) are decided by the owner; change them in the cron line. A new source goes in `bot/sources/` and must use an official API, or a site whose terms allow automated access.
+
 ## 11. Known limits
 
 - **IPv6**: only IPv4 is published. If `api.edulib.id` has an `AAAA` record, remove it or enable Docker IPv6 before cutover.
