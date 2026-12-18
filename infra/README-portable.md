@@ -367,6 +367,36 @@ Apply a config change with `$DC run --rm --no-deps nginx nginx -t && $DC up -d -
 - **Search freshness:** `/api/search` uses an in-memory copy of the catalog for up to 15 seconds, on top of the cache in section 9.
 - **Changing a route or a synonym:** change Express and Rust together. `test/reader-parity.pg.test.js` compares both in CI.
 
+## 10a. Media domain (media.edulib.id)
+
+PDFs and covers are served from the R2 custom domain `media.edulib.id`, so Cloudflare caches them. `r2.dev` is rate-limited and not meant for production.
+
+1. **Cloudflare -> R2 -> bucket -> Settings -> Custom Domains -> Connect domain:** `media.edulib.id`. Cloudflare creates the DNS record itself.
+2. **Same page -> CORS policy** (react-pdf fetches PDFs from the browser). Keep the existing rules if they already allow these origins:
+   ```json
+   [{"AllowedOrigins":["https://edulib.id","https://www.edulib.id"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"ExposeHeaders":["Content-Length","Content-Range","Accept-Ranges"],"MaxAgeSeconds":86400}]
+   ```
+3. **Cache Rule:** hostname equals `media.edulib.id` -> Eligible for cache, Edge TTL 30 days. Every uploaded key carries a timestamp and random suffix, so an object never changes under the same URL.
+4. Check: `curl -sI https://media.edulib.id/<existing key>` returns `200` (second call `cf-cache-status: HIT`).
+5. Set `R2_PUBLIC_URL=https://media.edulib.id` in `/opt/edulib/prod.env`, then `$DC up -d --force-recreate api reader`.
+6. Rewrite stored URLs (dry-run first, then apply):
+   ```bash
+   $DC run --rm api node scripts/rewrite-media-urls.js --from https://pub-<hash>.r2.dev
+   $DC run --rm api node scripts/rewrite-media-urls.js --from https://pub-<hash>.r2.dev --apply
+   ```
+   Cached API answers expire within a few minutes (section 9).
+7. Only after the library and reader work from `media.edulib.id`: turn off **Public Development URL** (r2.dev) on the bucket.
+
+## 10b. Google login
+
+`POST /api/auth/google` checks a Google ID token and returns the normal Edulib JWT. With `GOOGLE_CLIENT_ID` empty it answers `503` and the frontend hides the button.
+
+1. **Google Cloud Console -> APIs & Services -> OAuth consent screen:** External, app name Edulib, authorized domain `edulib.id`, scopes `openid`, `email`, `profile` only, then **Publish app**. These scopes need no Google review.
+2. **Credentials -> Create credentials -> OAuth client ID -> Web application.** Authorized JavaScript origins: `https://edulib.id`, `https://www.edulib.id`, `http://localhost:5173`. No redirect URI and no client secret are used.
+3. Put the client ID in GitHub (repo -> Settings -> Secrets and variables -> Actions -> **Variables**) as `VITE_GOOGLE_CLIENT_ID`, and in `/opt/edulib/prod.env` as `GOOGLE_CLIENT_ID`. Then redeploy the frontend and `$DC up -d --force-recreate api`.
+
+Linking rule: a Google login whose verified email matches an existing password account links to it, turns off the old password and ends old sessions (a password signup never proved the email). The owner can set a password again through "Lupa password".
+
 ## 11. Known limits
 
 - **IPv6**: only IPv4 is published. If `api.edulib.id` has an `AAAA` record, remove it or enable Docker IPv6 before cutover.

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { UserPlus, AlertCircle, Loader2, CheckCircle2 } from 'lucide-react'
 import { LogoMark } from '../components/ui/Logo'
 import { useAuth } from '../context/AuthContext'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 
 export default function Register() {
   const { register } = useAuth()
@@ -47,6 +48,8 @@ export default function Register() {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="px-6 py-7 flex flex-col gap-4">
+          <GoogleSignInButton text="signup_with" />
+
           {error && (
             <div className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />

@@ -432,7 +432,7 @@ R2_ACCOUNT_ID=<account_id>
 R2_ACCESS_KEY_ID=<access_key>
 R2_SECRET_ACCESS_KEY=<secret_key>
 R2_BUCKET_NAME=ucup-edu-lib
-R2_PUBLIC_URL=https://pub-<hash>.r2.dev
+R2_PUBLIC_URL=https://media.edulib.id   # custom domain R2 (bukan r2.dev)
 
 # Security
 JWT_SECRET=<random_secret>
