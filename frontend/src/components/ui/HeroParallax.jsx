@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLang } from '../../lib/i18n'
 import { motion, useScroll, useTransform, useSpring } from 'framer-motion'
 import { ArrowDown, ArrowRight, LibraryBig } from 'lucide-react'
 import { useReducedMotion } from '../../lib/reducedMotion'
@@ -52,39 +53,43 @@ function BookCard({ card, priority = false, reduced = false }) {
 
 /** Header landing; sengaja berada di luar wrapper 3D agar tidak ikut berotasi. */
 function HeroHeader() {
+  const { t } = useLang()
   return (
     <div className="hero-header relative z-10 mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8">
       <p className="inline-flex items-center gap-2 rounded-full border border-sand bg-cream/70 px-3 py-1 text-xs font-medium text-clay-deep">
         <LibraryBig className="h-3.5 w-3.5" aria-hidden="true" />
-        Perpustakaan digital terbuka untuk semua
+        {t({ id: 'Perpustakaan digital terbuka untuk semua', en: 'An open digital library for everyone' })}
       </p>
       <h1
         id="hero-title"
         className="mt-6 max-w-4xl font-serif text-[2.5rem] leading-[1.06] tracking-tight text-charcoal sm:text-5xl lg:text-6xl"
       >
-        Temukan Ilmu. Jelajahi Potensi.{' '}
-        <span className="text-clay-deep">Bangun Masa Depan.</span>
+        {t({ id: 'Temukan Ilmu. Jelajahi Potensi.', en: 'Discover knowledge. Explore your potential.' })}{' '}
+        <span className="text-clay-deep">{t({ id: 'Bangun Masa Depan.', en: 'Build your future.' })}</span>
       </h1>
       <p className="mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-        Baca buku dan materi belajar secara gratis, langsung di browser. Kapan saja, dari mana saja.
+        {t({
+          id: 'Baca buku dan materi belajar secara gratis, langsung di browser. Kapan saja, dari mana saja.',
+          en: 'Read books and study material for free, right in your browser. Anytime, anywhere.',
+        })}
       </p>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <Link
           to="/library"
           className="inline-flex items-center justify-center gap-2 rounded-full bg-charcoal px-6 py-3 text-sm font-semibold text-ivory transition hover:bg-clay-deep"
         >
-          Jelajahi Perpustakaan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          {t({ id: 'Jelajahi Perpustakaan', en: 'Explore the Library' })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
         <Link
           to="/register"
           className="inline-flex items-center justify-center gap-2 rounded-full border border-charcoal/20 px-6 py-3 text-sm font-semibold text-charcoal transition hover:border-clay hover:text-clay-deep"
         >
-          Buat Akun
+          {t({ id: 'Buat Akun', en: 'Create an account' })}
         </Link>
       </div>
       <p className="mt-5 inline-flex items-center gap-1.5 text-xs text-muted">
         <ArrowDown className="h-3.5 w-3.5 animate-bounce motion-reduce:animate-none" aria-hidden="true" />
-        Gulir untuk menjelajah koleksi
+        {t({ id: 'Gulir untuk menjelajah koleksi', en: 'Scroll to explore the collection' })}
       </p>
     </div>
   )

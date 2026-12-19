@@ -6,7 +6,7 @@
       "/assets/*",
       "/favicon.svg",
       "/icons.svg",
-      "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map,webmanifest}"
+      "*.{png,jpg,jpeg,svg,webp,gif,ico,woff,woff2,mjs,js,css,map,webmanifest,txt,xml}"
     ]
   },
   "responseOverrides": {
