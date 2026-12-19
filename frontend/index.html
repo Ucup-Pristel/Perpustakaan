@@ -11,9 +11,62 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Edulib</title>
     <meta name="description" content="Edulib adalah perpustakaan digital terbuka: baca buku dan materi belajar secara gratis, kapan saja." />
+    <link rel="canonical" href="https://edulib.id/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Edulib" />
+    <meta property="og:title" content="Edulib — perpustakaan digital terbuka" />
+    <meta property="og:description" content="Baca buku dan materi belajar yang legal secara gratis, langsung di browser." />
+    <meta property="og:url" content="https://edulib.id/" />
+    <meta property="og:image" content="https://edulib.id/icon-512.png" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "Edulib",
+        "url": "https://edulib.id",
+        "logo": "https://edulib.id/icon-512.png",
+        "description": "Open digital library startup from Indonesia: free, legal books and study material in the browser.",
+        "foundingDate": "2026-09",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Jl. Tapir Raya No.30 N-1, Jayamukti",
+          "addressLocality": "Cikarang Pusat, Kabupaten Bekasi",
+          "addressRegion": "Jawa Barat",
+          "postalCode": "17530",
+          "addressCountry": "ID"
+        },
+        "founder": {
+          "@type": "Person",
+          "name": "Rasyid Aulia",
+          "sameAs": "https://www.linkedin.com/in/rasyid-aulia/"
+        }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      Isi statis ini terlihat oleh crawler dan pengunjung tanpa JavaScript.
+      React menggantinya saat aplikasi dimuat. Sinkronkan dengan src/lib/contact.js.
+    -->
+    <div id="root">
+      <main style="max-width:720px;margin:0 auto;padding:48px 20px;font-family:system-ui,sans-serif;line-height:1.6;color:#2b2622">
+        <h1 style="font-family:Georgia,serif">Edulib — perpustakaan digital terbuka</h1>
+        <p>Edulib adalah startup dari Bekasi, Indonesia, yang membangun perpustakaan digital terbuka. Buku dan materi belajar yang legal untuk dibagikan (domain publik dan berlisensi terbuka) bisa dibaca gratis langsung di browser, dengan progres, catatan, dan favorit yang tersimpan.</p>
+        <p lang="en">Edulib is an Indonesian startup building an open digital library: legal, openly licensed books and study material, free to read in the browser. Free for readers; schools and universities subscribe for their own collections.</p>
+        <ul>
+          <li><a href="/library">Perpustakaan</a></li>
+          <li><a href="/tentang">Tentang kami dan kontak / About us and contact</a></li>
+          <li><a href="/institusi">Untuk institusi / For institutions</a></li>
+          <li><a href="/privasi">Kebijakan privasi</a> · <a href="/ketentuan">Syarat &amp; ketentuan</a></li>
+        </ul>
+        <p>Founder: <a href="https://www.linkedin.com/in/rasyid-aulia/">Rasyid Aulia</a> · +62 813 8565 5971<br />
+        Jl. Tapir Raya No.30 N-1, Jayamukti, Kec. Cikarang Pusat, Kabupaten Bekasi, Jawa Barat 17530, Indonesia</p>
+        <noscript><p>Aktifkan JavaScript untuk membaca buku di Edulib.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

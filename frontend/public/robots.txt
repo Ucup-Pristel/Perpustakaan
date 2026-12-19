@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /kirim
+
+Sitemap: https://edulib.id/sitemap.xml

@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   ArrowRight,
-  BookMarked,
   BookOpen,
-  Compass,
   FileText,
   GraduationCap,
   Heart,
   ListChecks,
   LogIn,
+  ShieldCheck,
   Sparkles,
   StickyNote,
   TrendingUp,
+  Users,
 } from 'lucide-react'
 import LandingNavbar from '../components/ui/LandingNavbar'
 import LandingFooter from '../components/ui/LandingFooter'
@@ -20,37 +20,75 @@ import HeroParallax from '../components/ui/HeroParallax'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
 import { buildHeroCards, curatedForContent, isImageUrl } from '../lib/heroCovers'
+import { useLang, usePageMeta } from '../lib/i18n'
 
 const FEATURES = [
   {
     icon: BookOpen,
-    title: 'Perpustakaan digital',
-    body: 'Koleksi PDF dan e-book yang dapat dibaca langsung di browser, lengkap dengan ISBN dan penulis.',
+    title: { id: 'Perpustakaan digital', en: 'Digital library' },
+    body: {
+      id: 'Buku PDF dan EPUB, jurnal, dan materi belajar yang dibaca langsung di browser, lengkap dengan penulis, ISBN, dan lisensi.',
+      en: 'PDF and EPUB books, journals and study material you read right in the browser, with author, ISBN and license.',
+    },
   },
   {
     icon: ListChecks,
-    title: 'Kategori berbasis bidang',
-    body: 'Koleksi dikelompokkan per bidang dan sub-bidang, jadi bacaan yang relevan mudah ditemukan.',
+    title: { id: 'Kategori berbasis bidang', en: 'Browse by field' },
+    body: {
+      id: 'Koleksi dikelompokkan per bidang dan sub-bidang, jadi bacaan yang relevan mudah ditemukan.',
+      en: 'The collection is organised by field and sub-field, so relevant reading is easy to find.',
+    },
   },
   {
     icon: Heart,
-    title: 'Buku favorit',
-    body: 'Tandai buku yang ingin dibaca lagi dan temukan semuanya di dashboard.',
+    title: { id: 'Buku favorit', en: 'Favorites' },
+    body: {
+      id: 'Tandai buku yang ingin dibaca lagi dan temukan semuanya di dashboard.',
+      en: 'Save books you want to come back to and find them all on your dashboard.',
+    },
   },
   {
     icon: TrendingUp,
-    title: 'Progres bacaan',
-    body: 'Posisi halaman terakhir tersimpan otomatis sehingga bacaan bisa dilanjutkan kapan saja.',
+    title: { id: 'Progres bacaan', en: 'Reading progress' },
+    body: {
+      id: 'Posisi halaman terakhir tersimpan otomatis sehingga bacaan bisa dilanjutkan kapan saja.',
+      en: 'Your last position is saved automatically, so you can pick up where you left off on any device.',
+    },
   },
   {
     icon: StickyNote,
-    title: 'Catatan per halaman',
-    body: 'Simpan catatan pada halaman tertentu dan temukan kembali semuanya dari dashboard.',
+    title: { id: 'Catatan per halaman', en: 'Page notes' },
+    body: {
+      id: 'Simpan catatan pada halaman tertentu dan temukan kembali semuanya dari dashboard.',
+      en: 'Write notes on any page and find them again from your dashboard.',
+    },
   },
   {
     icon: FileText,
-    title: 'Pencarian materi',
-    body: 'Cari berdasarkan judul, penulis, dan kata sinonim yang relevan di seluruh koleksi.',
+    title: { id: 'Pencarian materi', en: 'Smart search' },
+    body: {
+      id: 'Cari berdasarkan judul, penulis, dan kata sinonim yang relevan di seluruh koleksi.',
+      en: 'Search by title, author and related synonyms across the whole collection.',
+    },
+  },
+]
+
+const MISSION = [
+  {
+    id: 'Membuka akses bacaan berkualitas yang gratis dan bisa dibaca siapa saja, di mana saja.',
+    en: 'Open up quality reading that is free for anyone, anywhere.',
+  },
+  {
+    id: 'Hanya menyajikan buku yang legal: domain publik, berlisensi terbuka, atau dengan izin pemilik haknya.',
+    en: 'Only host books that are legal to share: public domain, openly licensed, or with the rights holder\'s permission.',
+  },
+  {
+    id: 'Membuat membaca di layar senyaman buku fisik: progres, catatan, dan favorit selalu tersimpan.',
+    en: 'Make reading on screen as comfortable as a printed book, with progress, notes and favorites always saved.',
+  },
+  {
+    id: 'Bermitra dengan sekolah dan kampus agar koleksi digital mereka mudah diakses pelajar.',
+    en: 'Partner with schools and universities so their students can reach digital collections easily.',
   },
 ]
 
@@ -124,27 +162,48 @@ function SectionHeading({ eyebrow, title, body, align = 'left' }) {
 }
 
 function About() {
+  const { t } = useLang()
   return (
     <section id="tentang" className="scroll-mt-24 border-t border-sand/70 bg-ivory">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:px-8 lg:py-24">
-        <SectionHeading
-          eyebrow="Tentang Edulib"
-          title="Jembatan dari bacaan ringan menuju literatur akademis."
-          body="Edulib adalah perpustakaan digital terbuka untuk semua. Buku dan materi belajar bisa dibaca gratis langsung di browser, ditata per bidang dan tingkat supaya mudah dijelajahi."
-        />
+        <div>
+          <SectionHeading
+            eyebrow={t({ id: 'Tentang Edulib', en: 'About Edulib' })}
+            title={t({
+              id: 'Buku legal dan bebas dibaca, dalam satu rak digital.',
+              en: 'Books that are free and legal to read, on one digital shelf.',
+            })}
+            body={t({
+              id: 'Edulib mengumpulkan buku dan materi belajar dari domain publik dan berlisensi terbuka, lalu menyajikannya dalam pembaca yang nyaman di browser. Gratis untuk dibaca siapa saja.',
+              en: 'Edulib collects public-domain and openly licensed books and study material and serves them in a comfortable in-browser reader. Free for anyone to read.',
+            })}
+          />
+          <Link
+            to="/tentang"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-clay-deep hover:underline"
+          >
+            {t({ id: 'Kenali tim dan cerita kami', en: 'Meet the team and our story' })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="rounded-2xl border border-sand bg-cream/60 p-6">
-            <BookMarked className="h-6 w-6 text-clay" aria-hidden="true" />
-            <h3 className="mt-4 font-serif text-xl text-charcoal">Kurasi bertingkat</h3>
+            <ShieldCheck className="h-6 w-6 text-clay" aria-hidden="true" />
+            <h3 className="mt-4 font-serif text-xl text-charcoal">{t({ id: 'Lisensi jelas', en: 'Clear licensing' })}</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Setiap jalur memiliki alur dari eksplorasi hingga pra-kuliah, sehingga pembaca tahu langkah berikutnya.
+              {t({
+                id: 'Setiap buku mencantumkan lisensi dan sumbernya. Pemilik hak bisa meminta buku diturunkan kapan saja.',
+                en: 'Every book shows its license and source. Rights holders can request a takedown at any time.',
+              })}
             </p>
           </div>
           <div className="rounded-2xl border border-sand bg-cream/60 p-6">
-            <Compass className="h-6 w-6 text-clay" aria-hidden="true" />
-            <h3 className="mt-4 font-serif text-xl text-charcoal">Berbasis minat</h3>
+            <Users className="h-6 w-6 text-clay" aria-hidden="true" />
+            <h3 className="mt-4 font-serif text-xl text-charcoal">{t({ id: 'Dikurasi bersama', en: 'Curated together' })}</h3>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Materi dikelompokkan per bidang dan sub-bidang, sehingga bacaan yang sesuai minatmu mudah ditemukan.
+              {t({
+                id: 'Kontributor komunitas bisa mengirim buku. Setiap kiriman diperiksa admin sebelum tampil di perpustakaan.',
+                en: 'Community contributors can submit books. Every submission is reviewed by an admin before it goes live.',
+              })}
             </p>
           </div>
         </div>
@@ -154,22 +213,26 @@ function About() {
 }
 
 function Features() {
+  const { t } = useLang()
   return (
     <section id="fitur" className="scroll-mt-24 bg-cream/50">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <SectionHeading
-          eyebrow="Fitur platform"
-          title="Semua yang dibutuhkan untuk belajar dengan arah."
-          body="Fitur Edulib mengikuti alur baca nyata: menemukan bidang, membaca, mencatat, lalu melanjutkan."
+          eyebrow={t({ id: 'Fitur platform', en: 'Platform features' })}
+          title={t({ id: 'Semua yang dibutuhkan untuk membaca dan belajar.', en: 'Everything you need to read and learn.' })}
+          body={t({
+            id: 'Fitur Edulib mengikuti alur baca nyata: menemukan buku, membaca, mencatat, lalu melanjutkan.',
+            en: 'Edulib follows how people actually read: find a book, read it, take notes, and come back later.',
+          })}
         />
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, body }) => (
-            <article key={title} className="rounded-2xl border border-sand bg-ivory p-6 transition hover:border-clay/40 hover:shadow-sm">
+            <article key={title.id} className="rounded-2xl border border-sand bg-ivory p-6 transition hover:border-clay/40 hover:shadow-sm">
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-cream text-clay-deep">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h3 className="mt-4 font-serif text-lg text-charcoal">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>
+              <h3 className="mt-4 font-serif text-lg text-charcoal">{t(title)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{t(body)}</p>
             </article>
           ))}
         </div>
@@ -180,21 +243,25 @@ function Features() {
 
 function LibraryShowcase({ contents, loading }) {
   const shelves = contents.slice(0, 6)
+  const { t } = useLang()
 
   return (
     <section id="koleksi" className="scroll-mt-24 bg-ivory">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading
-            eyebrow="Perpustakaan digital"
-            title="Baca langsung di browser."
-            body="Koleksi PDF dan e-book yang dikurasi per bidang. Buka dari perangkat mana pun dan lanjutkan tepat di halaman terakhir."
+            eyebrow={t({ id: 'Perpustakaan digital', en: 'Digital library' })}
+            title={t({ id: 'Baca langsung di browser.', en: 'Read right in your browser.' })}
+            body={t({
+              id: 'Koleksi PDF dan e-book yang dikurasi per bidang. Buka dari perangkat mana pun dan lanjutkan tepat di halaman terakhir.',
+              en: 'PDF and e-book collections curated by field. Open them on any device and continue exactly where you stopped.',
+            })}
           />
           <Link
             to="/library"
             className="inline-flex shrink-0 items-center gap-2 rounded-full border border-charcoal/20 px-5 py-2.5 text-sm font-semibold text-charcoal transition hover:border-clay hover:text-clay-deep"
           >
-            Lihat semua koleksi <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {t({ id: 'Lihat semua koleksi', en: 'See the full collection' })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
@@ -204,8 +271,13 @@ function LibraryShowcase({ contents, loading }) {
           ))}
           {!loading && shelves.length === 0 && (
             <div className="col-span-full rounded-2xl border border-dashed border-sand bg-cream/40 p-8 text-center">
-              <p className="font-serif text-lg text-charcoal">Koleksi sedang disiapkan.</p>
-              <p className="mt-1 text-sm text-muted">Buka perpustakaan untuk melihat daftar bidang dan materi yang tersedia.</p>
+              <p className="font-serif text-lg text-charcoal">{t({ id: 'Koleksi sedang disiapkan.', en: 'The collection is loading.' })}</p>
+              <p className="mt-1 text-sm text-muted">
+                {t({
+                  id: 'Buka perpustakaan untuk melihat daftar bidang dan materi yang tersedia.',
+                  en: 'Open the library to see the available fields and books.',
+                })}
+              </p>
             </div>
           )}
           {!loading && shelves.map((content, index) => {
@@ -247,24 +319,27 @@ function LibraryShowcase({ contents, loading }) {
 }
 
 function CategoryShowcase({ fields, loading }) {
+  const { t } = useLang()
   return (
     <section id="kategori" className="scroll-mt-24 bg-charcoal text-ivory">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay">Kategori</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-clay">{t({ id: 'Kategori', en: 'Categories' })}</p>
             <h2 className="mt-3 max-w-lg font-serif text-3xl leading-tight tracking-tight sm:text-4xl">
-              Jelajahi bidang sebelum memilih jurusan.
+              {t({ id: 'Jelajahi koleksi per bidang.', en: 'Explore the collection by field.' })}
             </h2>
             <p className="mt-4 max-w-lg text-base leading-relaxed text-ivory/65">
-              Bidang dan sub-bidang di Edulib disusun mengikuti pohon minat dan jurusan. Setiap bidang
-              menghubungkan minat dengan materi pembelajaran yang relevan.
+              {t({
+                id: 'Koleksi dikelompokkan per bidang dan sub-bidang, sehingga kamu bisa menjelajah topik yang diminati lalu langsung membaca.',
+                en: 'Books are grouped by field and sub-field, so you can browse the topics you care about and start reading right away.',
+              })}
             </p>
             <Link
               to="/library"
               className="mt-8 inline-flex items-center gap-2 rounded-full bg-ivory px-5 py-2.5 text-sm font-semibold text-charcoal transition hover:bg-cream"
             >
-              Buka perpustakaan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {t({ id: 'Buka perpustakaan', en: 'Open the library' })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
@@ -274,7 +349,10 @@ function CategoryShowcase({ fields, loading }) {
             ))}
             {!loading && fields.length === 0 && (
               <p className="rounded-xl border border-ivory/15 p-6 text-sm text-ivory/60 sm:col-span-2">
-                Daftar bidang belum dapat dimuat. Perpustakaan tetap dapat dibuka dari menu.
+                {t({
+                  id: 'Daftar bidang belum dapat dimuat. Perpustakaan tetap dapat dibuka dari menu.',
+                  en: 'Fields could not be loaded. The library is still available from the menu.',
+                })}
               </p>
             )}
             {!loading && fields.slice(0, 4).map(field => (
@@ -299,23 +377,25 @@ function CategoryShowcase({ fields, loading }) {
 }
 
 function Mission() {
+  const { t } = useLang()
   return (
     <section id="misi" className="scroll-mt-24 bg-ivory">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-          <SectionHeading eyebrow="Misi kami" title="Membantu pelajar menemukan arah, bukan sekadar bahan bacaan." />
+          <SectionHeading
+            eyebrow={t({ id: 'Misi kami', en: 'Our mission' })}
+            title={t({ id: 'Bacaan berkualitas yang terbuka untuk semua orang.', en: 'Quality reading, open to everyone.' })}
+          />
           <div className="space-y-6">
-            {[
-              'Membuka akses bacaan berkualitas yang gratis dan bisa dibaca siapa saja, di mana saja.',
-              'Menyediakan konten yang dikurasi dengan gradasi kesulitan dari eksplorasi hingga pra-kuliah.',
-              'Menggantikan kategori subjek yang kaku dengan kategori berbasis pohon minat dan jurusan.',
-              'Memberi gambaran nyata tentang apa yang dipelajari di bangku kuliah sebelum memilih jurusan.',
-            ].map((item, index) => (
-              <div key={item} className="flex gap-4 border-b border-sand pb-5 last:border-0">
+            {MISSION.map((item, index) => (
+              <div key={item.id} className="flex gap-4 border-b border-sand pb-5 last:border-0">
                 <span className="font-serif text-2xl text-clay/70">{String(index + 1).padStart(2, '0')}</span>
-                <p className="text-base leading-relaxed text-ink/80">{item}</p>
+                <p className="text-base leading-relaxed text-ink/80">{t(item)}</p>
               </div>
             ))}
+            <Link to="/institusi" className="inline-flex items-center gap-2 text-sm font-semibold text-clay-deep hover:underline">
+              {t({ id: 'Edulib untuk sekolah dan kampus', en: 'Edulib for schools and universities' })} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </div>
@@ -326,6 +406,7 @@ function Mission() {
 function CallToAction() {
   const { user } = useAuth()
   const isAuthenticated = Boolean(user)
+  const { t } = useLang()
 
   return (
     <section className="bg-cream/60">
@@ -334,34 +415,37 @@ function CallToAction() {
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(198,93,40,0.22),transparent_70%)]" />
           <div className="relative">
             <p className="inline-flex items-center gap-2 rounded-full border border-ivory/15 px-3 py-1 text-xs font-medium text-ivory/70">
-              <Sparkles className="h-3.5 w-3.5 text-clay" aria-hidden="true" /> Gratis untuk mulai menjelajah
+              <Sparkles className="h-3.5 w-3.5 text-clay" aria-hidden="true" /> {t({ id: 'Gratis untuk mulai menjelajah', en: 'Free to start exploring' })}
             </p>
             <h2 className="mx-auto mt-5 max-w-2xl font-serif text-3xl leading-tight tracking-tight text-ivory sm:text-4xl">
-              Mulai dari satu bacaan, temukan arah berikutnya.
+              {t({ id: 'Mulai dari satu bacaan.', en: 'Start with one book.' })}
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-ivory/60 sm:text-base">
-              Buka perpustakaan untuk melihat bidang yang tersedia, atau masuk untuk melanjutkan progres dan catatan Anda.
+              {t({
+                id: 'Buka perpustakaan untuk melihat bidang yang tersedia, atau masuk untuk melanjutkan progres dan catatanmu.',
+                en: 'Open the library to see what is available, or sign in to continue your progress and notes.',
+              })}
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Link
                 to="/library"
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-ivory px-6 py-3 text-sm font-semibold text-charcoal transition hover:bg-cream"
               >
-                <BookOpen className="h-4 w-4" aria-hidden="true" /> Jelajahi Perpustakaan
+                <BookOpen className="h-4 w-4" aria-hidden="true" /> {t({ id: 'Jelajahi Perpustakaan', en: 'Explore the Library' })}
               </Link>
               {isAuthenticated ? (
                 <Link
                   to="/dashboard"
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-ivory/25 px-6 py-3 text-sm font-semibold text-ivory transition hover:border-ivory/60"
                 >
-                  <GraduationCap className="h-4 w-4" aria-hidden="true" /> Buka Dashboard
+                  <GraduationCap className="h-4 w-4" aria-hidden="true" /> {t({ id: 'Buka Dashboard', en: 'Open Dashboard' })}
                 </Link>
               ) : (
                 <Link
                   to="/login"
                   className="inline-flex items-center justify-center gap-2 rounded-full border border-ivory/25 px-6 py-3 text-sm font-semibold text-ivory transition hover:border-ivory/60"
                 >
-                  <LogIn className="h-4 w-4" aria-hidden="true" /> Masuk
+                  <LogIn className="h-4 w-4" aria-hidden="true" /> {t({ id: 'Masuk', en: 'Sign in' })}
                 </Link>
               )}
             </div>
@@ -374,6 +458,11 @@ function CallToAction() {
 
 export default function Landing() {
   useHashScroll()
+  const { t } = useLang()
+  usePageMeta(null, t({
+    id: 'Edulib adalah perpustakaan digital terbuka: baca buku dan materi belajar secara gratis, kapan saja.',
+    en: 'Edulib is an open digital library: read books and study material for free, anytime.',
+  }))
   const { fields, contents, loading } = useLandingData()
 
   // Data API diutamakan; sampul kurasi lokal mengisi sisanya sehingga hero

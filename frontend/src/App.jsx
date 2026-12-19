@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, matchPath } 
 import { Loader2 } from 'lucide-react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { UserLibraryProvider } from './context/UserLibraryContext'
+import { LangProvider } from './lib/i18n'
 import Navbar from './components/Navbar'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -24,6 +25,8 @@ const AdminReview = lazy(() => import('./pages/AdminReview'))
 const Submit = lazy(() => import('./pages/Submit'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 const Terms = lazy(() => import('./pages/Terms'))
+const About = lazy(() => import('./pages/About'))
+const Institutions = lazy(() => import('./pages/Institutions'))
 
 function PageLoader() {
   return (
@@ -105,6 +108,10 @@ function AppShell() {
           <Route path="/admin" element={<RequireAuth adminOnly><AdminUpload /></RequireAuth>} />
           <Route path="/admin/review" element={<RequireAuth adminOnly><AdminReview /></RequireAuth>} />
           {/* Halaman legal publik; URL-nya didaftarkan di Google Auth Platform → Branding. */}
+          <Route path="/tentang" element={<About />} />
+          <Route path="/about" element={<Navigate to="/tentang?lang=en" replace />} />
+          <Route path="/institusi" element={<Institutions />} />
+          <Route path="/for-institutions" element={<Navigate to="/institusi?lang=en" replace />} />
           <Route path="/privasi" element={<Privacy />} />
           <Route path="/ketentuan" element={<Terms />} />
           <Route path="/kirim" element={<RequireAuth roles={['community', 'admin']}><Submit /></RequireAuth>} />
@@ -119,11 +126,13 @@ function AppShell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <UserLibraryProvider>
-          <AppShell />
-        </UserLibraryProvider>
-      </AuthProvider>
+      <LangProvider>
+        <AuthProvider>
+          <UserLibraryProvider>
+            <AppShell />
+          </UserLibraryProvider>
+        </AuthProvider>
+      </LangProvider>
     </BrowserRouter>
   )
 }

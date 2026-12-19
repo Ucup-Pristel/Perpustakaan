@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import LegalPage from '../components/legal/LegalPage'
-import { CONTACT } from '../lib/contact'
+import { CONTACT, FULL_ADDRESS } from '../lib/contact'
 
 const Ul = ({ children }) => <ul className="list-disc space-y-1.5 pl-5">{children}</ul>
 const Mail = () => (
@@ -170,7 +170,7 @@ const SECTIONS = [
       <p>
         Pertanyaan tentang ketentuan ini: <Mail />, telepon{' '}
         <a href={CONTACT.phoneHref} className="font-medium text-clay-deep hover:underline">{CONTACT.phone}</a>,
-        alamat {CONTACT.address}.
+        alamat {FULL_ADDRESS}.
       </p>
     ),
   },
