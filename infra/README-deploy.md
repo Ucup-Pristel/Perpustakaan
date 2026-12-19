@@ -31,123 +31,58 @@ Pengaman:
 - Image lama dibersihkan, 3 release terakhir disimpan untuk rollback.
 - Riwayat tag image production: `/opt/edulib/deploy-history.log`. Release terakhir yang sukses: `/opt/edulib/deployed-<staging|prod>.sha`.
 
-## 1. Setup di VPS (sekali)
+## 1. Setup di VPS (satu perintah)
 
-Login ke VPS sebagai admin biasa.
-
-**a. User khusus deploy** (tanpa password, tidak bisa login interaktif):
+Di VPS, dari checkout production:
 
 ```bash
-sudo adduser --disabled-password --gecos "" edulib-deploy
+sudo bash /opt/edulib/prod-source/infra/deploy/setup-vps.sh
 ```
 
-**b. Pasang wrapper** dari checkout production:
-
-```bash
-sudo install -m 0755 -o root -g root /opt/edulib/prod-source/infra/deploy/edulib-deploy /usr/local/sbin/edulib-deploy
-```
-
-Wrapper hanya perlu dipasang ulang kalau file `infra/deploy/edulib-deploy` berubah. Langkah deploy lain dibaca dari repo setiap kali.
-
-Catatan: setelah PR ini di-merge, `prod-source` belum punya file ini sampai deploy pertama. Untuk pemasangan pertama ambil langsung dari GitHub:
+Kalau checkout itu belum punya file ini (masih commit lama), ambil dari GitHub dulu:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Ucup-Pristel/Perpustakaan/main/infra/deploy/edulib-deploy -o /tmp/edulib-deploy
-less /tmp/edulib-deploy        # baca dulu
-sudo install -m 0755 -o root -g root /tmp/edulib-deploy /usr/local/sbin/edulib-deploy
+curl -fsSL https://raw.githubusercontent.com/Ucup-Pristel/Perpustakaan/main/infra/deploy/setup-vps.sh -o /tmp/setup-vps.sh
+sudo bash /tmp/setup-vps.sh
 ```
 
-**c. Sudo hanya untuk wrapper itu:**
+Skrip ini membuat user `edulib-deploy` (tanpa password), memasang `/usr/local/sbin/edulib-deploy`, aturan sudo yang hanya mengizinkan wrapper itu, dan dua SSH key (staging dan prod). Tiap key dipaku ke satu target, jadi key staging tidak bisa men-deploy production. Di akhir, skrip mencetak semua nilai untuk GitHub (bagian 2). Private key tidak disimpan di VPS. Menjalankan ulang skrip = key baru, jadi secret `DEPLOY_SSH_KEY` di GitHub juga harus diganti.
 
-```bash
-echo 'edulib-deploy ALL=(root) NOPASSWD: /usr/local/sbin/edulib-deploy' | sudo tee /etc/sudoers.d/edulib-deploy
-sudo chmod 0440 /etc/sudoers.d/edulib-deploy
-sudo visudo -c
-```
+Kedua checkout (`/opt/edulib/source`, `/opt/edulib/prod-source`) harus bersih: `sudo git -C <dir> status --short` kosong.
 
-**d. Rapikan dua checkout.** Harus bersih (tanpa perubahan lokal) dan remote `origin` ke GitHub:
-
-```bash
-for d in /opt/edulib/source /opt/edulib/prod-source; do
-  sudo git -C "$d" remote -v
-  sudo git -C "$d" status --short     # harus kosong
-done
-sudo chown -R root:root /opt/edulib/source /opt/edulib/prod-source
-```
-
-Kalau `status` tidak kosong, cek dulu isinya. Jangan dihapus sebelum tahu itu apa.
-
-## 2. SSH key untuk GitHub (sekali)
-
-Buat **dua** key di laptop, satu per environment. Key staging tidak bisa dipakai untuk production, karena di VPS tiap key dipaku ke satu target.
-
-```bash
-ssh-keygen -t ed25519 -N "" -C gha-edulib-staging -f edulib-deploy-staging
-ssh-keygen -t ed25519 -N "" -C gha-edulib-prod    -f edulib-deploy-prod
-```
-
-Di VPS, isi `authorized_keys` user deploy (ganti `AAAA...` dengan isi file `.pub` masing-masing):
-
-```bash
-sudo install -d -m 0700 -o edulib-deploy -g edulib-deploy /home/edulib-deploy/.ssh
-sudo tee /home/edulib-deploy/.ssh/authorized_keys > /dev/null <<'KEYS'
-restrict,command="sudo -n /usr/local/sbin/edulib-deploy staging \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA... gha-edulib-staging
-restrict,command="sudo -n /usr/local/sbin/edulib-deploy prod \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 AAAA... gha-edulib-prod
-KEYS
-sudo chown edulib-deploy:edulib-deploy /home/edulib-deploy/.ssh/authorized_keys
-sudo chmod 0600 /home/edulib-deploy/.ssh/authorized_keys
-```
-
-`restrict` mematikan port forwarding, agent, dan TTY. `command=` membuat key itu hanya bisa menjalankan wrapper, apa pun yang dikirim.
-
-Tes aman dari laptop (tidak men-deploy apa-apa, harus keluar `ERROR expected a full 40-character commit SHA`):
-
-```bash
-ssh -i edulib-deploy-staging edulib-deploy@<IP-VPS> test
-```
-
-**Host key** (untuk secret `DEPLOY_KNOWN_HOSTS`):
-
-```bash
-ssh-keyscan -t ed25519 <IP-VPS>                      # di laptop
-sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub # di VPS: fingerprint harus sama dengan
-ssh-keyscan -t ed25519 <IP-VPS> | ssh-keygen -lf -   # di laptop
-```
-
-Pakai **IP VPS**, bukan `api.edulib.id`: domain itu lewat proxy Cloudflare yang tidak meneruskan SSH. Kalau SSH bukan port 22, pakai `ssh-keyscan -p <port>` (hasilnya berbentuk `[IP]:port ...`).
-
-**Firewall.** Runner GitHub punya IP yang berganti-ganti, jadi port SSH harus bisa diakses dari internet. Pastikan dulu login password mati:
+**Firewall.** Runner GitHub punya IP yang berganti-ganti, jadi port SSH harus terbuka untuk semua IP di Linode Cloud Firewall. Itu aman kalau login password mati. Skrip akan memberi PERINGATAN kalau belum. Cek manual:
 
 ```bash
 sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin|kbdinteractiveauthentication)'
-# harus: passwordauthentication no, kbdinteractiveauthentication no, permitrootlogin no (atau prohibit-password)
+# harus: no / no (atau prohibit-password) / no
 ```
 
-Baru setelah itu buka port SSH untuk semua IP di Linode Cloud Firewall. Port 80/443 tetap seperti sekarang, port lain tetap tertutup. Jangan ubah firewall sebelum memastikan key admin kamu sendiri bisa login.
+Port 80/443 tetap, port lain tetap tertutup.
 
-## 3. Setup di GitHub (sekali)
+Tes dari laptop tidak wajib. Kalau mau, pakai private key staging yang dicetak skrip, simpan sebagai file `k`, lalu jalankan `chmod 600 k && ssh -i k edulib-deploy@<IP-VPS> test`. Hasilnya harus `ERROR expected a full 40-character commit SHA`, dan setelah itu hapus file `k`.
+
+## 2. Setup di GitHub (sekali)
 
 Repo → **Settings → Environments**:
 
 - **New environment `staging`**: Deployment branches → *Selected branches* → `main`. Tanpa reviewer.
-  - Environment secret `DEPLOY_SSH_KEY` = isi file `edulib-deploy-staging` (private key, seluruh isi termasuk baris BEGIN/END).
+  - Environment secret `DEPLOY_SSH_KEY` = private key staging dari output skrip (seluruhnya, termasuk baris BEGIN/END).
 - **New environment `production`**: centang **Required reviewers** → `Ucup-Pristel`. Biarkan **Prevent self-review** tidak dicentang (kamu sendiri yang merge dan approve). Deployment branches → `main`.
-  - Environment secret `DEPLOY_SSH_KEY` = isi file `edulib-deploy-prod`.
+  - Environment secret `DEPLOY_SSH_KEY` = private key production dari output skrip.
 
 Repo → **Settings → Secrets and variables → Actions**:
 
 - Tab **Secrets** (repository secrets):
   - `DEPLOY_HOST` = IP VPS
   - `DEPLOY_USER` = `edulib-deploy`
-  - `DEPLOY_KNOWN_HOSTS` = hasil `ssh-keyscan` di atas (satu baris)
+  - `DEPLOY_KNOWN_HOSTS` = baris dari output skrip (`<IP> ssh-ed25519 AAAA...`)
   - `DEPLOY_PORT` = hanya kalau SSH bukan port 22
 - Tab **Variables**: `DEPLOY_ENABLED` = `true` (terakhir, setelah semua di atas siap).
 
-Setelah dua private key tersimpan di GitHub, hapus file key dari laptop (`edulib-deploy-staging`, `edulib-deploy-prod`, dan `.pub`-nya boleh disimpan).
-
 Secret lama `VPS_HOST`, `VPS_USERNAME`, `VPS_PASSWORD` hanya dipakai job legacy PM2. Tidak dipakai alur baru.
 
-## 4. Deploy pertama (fase 4–8 naik ke server)
+## 3. Deploy pertama (fase 4–8 naik ke server)
 
 1. Actions → **Deploy Backend to VPS** → **Run workflow** di `main`, isi `deploy docker`.
 2. Tunggu staging hijau (build Rust pertama bisa 10–20 menit, dan memakai CPU VPS yang sama dengan production).
@@ -156,7 +91,7 @@ Secret lama `VPS_HOST`, `VPS_USERNAME`, `VPS_PASSWORD` hanya dipakai job legacy 
 
 Migrasi fase 4–8 jalan otomatis, setelah backup otomatis.
 
-## 5. Setelah deploy production pertama: pindahkan URL media lama
+## 4. Setelah deploy production pertama: pindahkan URL media lama
 
 `R2_PUBLIC_URL` di `prod.env` sudah `https://media.edulib.id`, tapi baris lama di database masih menunjuk `https://pub-<hash>.r2.dev`. Jalankan di VPS:
 
@@ -172,6 +107,13 @@ $DC run --rm api node scripts/rewrite-media-urls.js --from https://pub-<hash>.r2
 ```
 
 `<hash>` ada di URL r2.dev lama (lihat dashboard R2 bucket atau URL sampul buku sekarang). Jawaban API yang di-cache hilang dalam beberapa menit. Setelah library dan reader jalan dari `media.edulib.id`, matikan **Public Development URL** (r2.dev) di bucket. Detail: `infra/README-portable.md` bagian 10a; bot buku: bagian 10c.
+
+## 5. Pindah VPS
+
+1. Siapkan VPS baru dan pindahkan database: `infra/README-portable.md` bagian 1–3 dan 6 (backup/restore, env file, TLS).
+2. Di VPS baru: `sudo bash /opt/edulib/prod-source/infra/deploy/setup-vps.sh`.
+3. Di GitHub, ganti 4 secret dengan output skrip: `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, dan `DEPLOY_SSH_KEY` di environment `staging` dan `production`.
+4. Buka port SSH di firewall VPS baru, lalu Run workflow `deploy docker`.
 
 ## 6. Kalau gagal / rollback
 
