@@ -124,7 +124,7 @@ For production/staging infrastructure, inspect:
 - infra/Dockerfile.api
 - infra/nginx/prod.conf, infra/nginx/staging.conf
 - infra/README-portable.md, infra/README-staging.md
-- scripts/migrate-prod.js, scripts/migrate-staging.js, scripts/pg-portable.sh
+- scripts/migrate-prod.js, scripts/migrate-staging.js, scripts/pg-portable.sh, scripts/move-vps.sh
 
 For CI/CD, inspect:
 - .github/workflows/deploy-backend.yml

@@ -108,12 +108,35 @@ $DC run --rm api node scripts/rewrite-media-urls.js --from https://pub-<hash>.r2
 
 `<hash>` ada di URL r2.dev lama (lihat dashboard R2 bucket atau URL sampul buku sekarang). Jawaban API yang di-cache hilang dalam beberapa menit. Setelah library dan reader jalan dari `media.edulib.id`, matikan **Public Development URL** (r2.dev) di bucket. Detail: `infra/README-portable.md` bagian 10a; bot buku: bagian 10c.
 
-## 5. Pindah VPS
+## 5. Pindah VPS (satu perintah)
 
-1. Siapkan VPS baru dan pindahkan database: `infra/README-portable.md` bagian 1–3 dan 6 (backup/restore, env file, TLS).
-2. Di VPS baru: `sudo bash /opt/edulib/prod-source/infra/deploy/setup-vps.sh`.
-3. Di GitHub, ganti 4 secret dengan output skrip: `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, dan `DEPLOY_SSH_KEY` di environment `staging` dan `production`.
-4. Buka port SSH di firewall VPS baru, lalu Run workflow `deploy docker`.
+Syarat VPS baru: Ubuntu 24.04, dan bisa login sebagai `root` (default Linode, pakai password root atau key). Docker tidak perlu dipasang dulu.
+
+Di **VPS lama**:
+
+```bash
+sudo bash /opt/edulib/prod-source/scripts/move-vps.sh <IP-VPS-BARU>
+```
+
+Skrip meminta password root VPS baru satu kali, lalu minta kamu mengetik IP baru sebagai konfirmasi. Setelah itu:
+
+1. **Tanpa downtime**: install Docker di VPS baru, kirim `prod.env`, TLS dan cron backup, clone repo di commit yang sama, build image, nyalakan PostgreSQL kosong.
+2. **Downtime mulai**: stop api + reader di VPS lama (supaya tidak ada data yang tertulis setelah backup), backup, verify (restore test).
+3. Kirim backup, restore di VPS baru, bandingkan isi kedua database (harus identik, kalau beda skrip berhenti), nyalakan stack, cek tidak ada migrasi pending.
+4. Jalankan `setup-vps.sh` di VPS baru dan cetak nilai secret GitHub.
+
+Lalu kamu:
+
+1. Cek dari laptop: `curl --resolve api.edulib.id:443:<IP-BARU> https://api.edulib.id/api/ready`
+2. Cloudflare: ubah A record `api.edulib.id` ke IP baru (downtime selesai).
+3. GitHub: ganti `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, dan `DEPLOY_SSH_KEY` di kedua environment.
+4. VPS baru: buat user admin biasa, matikan login root dan password SSH, lalu buka port 22/80/443 di Linode Firewall.
+5. Setelah DNS pindah: certbot di VPS baru (`infra/README-portable.md` bagian 3b).
+6. Biarkan VPS lama tetap utuh (api mati) minimal 7 hari, baru hapus.
+
+**Batal** sebelum DNS diubah: di VPS lama jalankan `cd /opt/edulib/prod-source && sudo docker compose --env-file /opt/edulib/prod.env -f infra/compose.prod.yaml start api reader`. Kalau skrip gagal di tengah, ia mencetak perintah yang sama.
+
+Skrip tidak pernah menghapus apa pun dan menolak VPS baru yang sudah punya `prod.env` atau volume database. Staging tidak ikut pindah. Deploy otomatis tetap jalan karena job staging dilewati kalau staging belum ada.
 
 ## 6. Kalau gagal / rollback
 
