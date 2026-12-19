@@ -1,10 +1,11 @@
 name: Deploy Backend to VPS
 
-# Migration period (SQLite/PM2 -> PostgreSQL/Docker): push and PR run ONLY the
-# test gate. Deploying to the legacy PM2 VPS is manual: Actions -> "Deploy
-# Backend to VPS" -> Run workflow on `main`, type the confirmation phrase.
-# The `legacy-production` environment should have required reviewers (PM).
-# No automatic deploy to the new Docker VPS exists yet, on purpose.
+# push to main: test -> deploy-staging (automatic) -> deploy-production
+# (waits for approval in the `production` environment). PRs run only `test`.
+# Re-deploy main without a new commit: Run workflow, input `deploy docker`.
+# Both deploy jobs stay off until the repository variable DEPLOY_ENABLED is
+# `true`. Owner setup: infra/README-deploy.md.
+# The legacy PM2 job remains manual only (workflow_dispatch + phrase).
 on:
   push:
     branches:
@@ -39,19 +40,21 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type exactly: deploy legacy pm2'
+        description: "Type 'deploy docker' (staging, then production after approval) or 'deploy legacy pm2'"
         required: true
         type: string
 
 permissions:
   contents: read
 
-# Deploy ke satu VPS: jangan pernah dua run bersamaan. Tanpa ini, dua run bisa
-# git pull + npm ci + pm2 restart berbarengan dan saling merusak.
+# PR runs of the same branch queue behind each other. Push runs each get their
+# own group, so a push waiting for production approval never blocks the next
+# push's tests. The deploy jobs serialize themselves with job-level groups,
+# and edulib-deploy skips any commit that is no longer the tip of main.
 # Manual deploys get their own group so queued PR/push test runs can never
 # replace a pending deploy (GitHub keeps only the newest pending run per group).
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && 'deploy-backend' || format('test-backend-{0}', github.ref) }}
+  group: ${{ github.event_name == 'workflow_dispatch' && 'deploy-backend' || github.event_name == 'push' && format('push-backend-{0}', github.run_id) || format('test-backend-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -138,6 +141,87 @@ jobs:
         env:
           EDULIB_API_IMAGE: edulib-api:ci-rehearsal
           EDULIB_READER_IMAGE: edulib-reader:ci-rehearsal
+
+  # Automatic staging deploy. SSH key is forced to `edulib-deploy staging <sha>`
+  # on the VPS (infra/deploy/edulib-deploy), so it cannot touch production.
+  deploy-staging:
+    needs: test
+    if: >-
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.confirm == 'deploy docker')) &&
+      github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_ENABLED == 'true'
+    environment: staging
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Deploy staging via SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for v in DEPLOY_SSH_KEY DEPLOY_HOST DEPLOY_USER DEPLOY_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "::error::secret $v is missing"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pinned host key: never accept an unknown or changed server key.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA"
+
+  # Production: same commit, only after staging succeeded and the owner
+  # approved it in the `production` environment. Backup runs before migrating.
+  deploy-production:
+    needs: [test, deploy-staging]
+    if: >-
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.confirm == 'deploy docker')) &&
+      github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_ENABLED == 'true'
+    environment:
+      name: production
+      url: https://api.edulib.id/api/health
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Deploy production via SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for v in DEPLOY_SSH_KEY DEPLOY_HOST DEPLOY_USER DEPLOY_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "::error::secret $v is missing"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pinned host key: never accept an unknown or changed server key.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$GITHUB_SHA"
+
+      - name: Check public health
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://api.edulib.id/api/ready
 
   deploy:
     needs: test

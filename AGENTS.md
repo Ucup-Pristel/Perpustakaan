@@ -72,8 +72,8 @@ Staging:
 
 CI/CD:
 - frontend deployment is handled separately through the Azure Static Web Apps workflow
-- backend workflow (.github/workflows/deploy-backend.yml) runs only the test gate on push/PR: lint, frontend build, syntax check, full test suite with a PostgreSQL 17 service, npm audit, Docker image build, backup/restore rehearsal
-- there is no automatic backend deploy; the Docker production stack is updated manually following infra/README-portable.md
+- backend workflow (.github/workflows/deploy-backend.yml) runs the test gate on push/PR: lint, frontend build, syntax check, full test suite with a PostgreSQL 17 service, npm audit, Docker image build, backup/restore rehearsal
+- on push to main (when repo variable DEPLOY_ENABLED is true) it then deploys staging automatically and production after Owner approval (environment `production`), via SSH to infra/deploy/edulib-deploy → scripts/deploy-docker.sh; setup in infra/README-deploy.md
 - the old SSH → scripts/deploy.sh → PM2 job is manual legacy only (workflow_dispatch with a confirmation phrase); do not treat it as the production path
 
 ## Architecture Invariants
@@ -126,8 +126,9 @@ For production/staging infrastructure, inspect:
 - infra/README-portable.md, infra/README-staging.md
 - scripts/migrate-prod.js, scripts/migrate-staging.js, scripts/pg-portable.sh
 
-For CI, inspect:
+For CI/CD, inspect:
 - .github/workflows/deploy-backend.yml
+- infra/deploy/edulib-deploy, scripts/deploy-docker.sh, infra/README-deploy.md
 - test/portable-rehearsal.sh
 
 Legacy (PM2 era, not production anymore):
