@@ -26,6 +26,11 @@ case "$TARGET" in
   *)       die "unknown target: $TARGET" ;;
 esac
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "expected a full 40-character commit SHA"
+# Staging is optional (a freshly moved VPS has only production): skip, don't block prod.
+if [ "$TARGET" = staging ] && { [ ! -d "$DIR/.git" ] || [ ! -r /opt/edulib/staging.env ]; }; then
+  log "staging: not set up on this VPS, skipping"
+  exit 0
+fi
 [ -d "$DIR/.git" ] || die "missing checkout: $DIR"
 
 # One deploy per target at a time.

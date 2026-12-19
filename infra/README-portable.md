@@ -286,6 +286,8 @@ If verify is killed hard (SIGKILL, host crash), drop the leftover `edulib_verify
 
 ## 6. VPS-to-VPS relocation (PostgreSQL to PostgreSQL)
 
+`scripts/move-vps.sh <NEW-IP>` (run on OLD) automates steps 1–8 below for a fresh NEW reachable as root: it never resets volumes, so it skips the rehearsal of steps 3–4. See `infra/README-deploy.md` section 5. The manual procedure below remains the reference.
+
 Old = current Docker VPS (`OLD`). New = fresh VPS (`NEW`).
 
 1. **Prepare NEW**: sections 1–3. Use the same approved commit, the same `JWT_SECRET`, R2 and Resend values, and new DB passwords. TLS option 3a.
