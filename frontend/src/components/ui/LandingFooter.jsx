@@ -1,14 +1,8 @@
 import { Link } from 'react-router-dom'
 import { BookMarked, GraduationCap, Layers } from 'lucide-react'
 import { LogoMark } from './Logo'
+import { CONTACT as FOOTER_CONTACT } from '../../lib/contact'
 
-const FOOTER_CONTACT = {
-  email: 'rasyidaulia@edulib.id',
-  phone: '+62 813 8565 5971',
-  phoneHref: 'tel:+6281385655971',
-  address: 'Jl. Tapir Raya No.30 N-1',
-  website: 'https://edulib.id',
-}
 
 const PAGE_LINKS = [
   { label: 'Beranda', to: '/', hash: '' },
@@ -21,6 +15,11 @@ const PRODUCT_LINKS = [
   { label: 'Perpustakaan Digital', to: '/library', icon: BookMarked },
   { label: 'Cari Materi', to: '/search', icon: Layers },
   { label: 'Masuk', to: '/login', icon: GraduationCap },
+]
+
+const LEGAL_LINKS = [
+  { label: 'Kebijakan Privasi', to: '/privasi' },
+  { label: 'Syarat & Ketentuan', to: '/ketentuan' },
 ]
 
 /**
@@ -110,7 +109,13 @@ export default function LandingFooter() {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-ivory/10 pt-6 text-xs text-ivory/45 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Edulib. Hak cipta dilindungi.</p>
-          <p>Dibangun untuk pembelajaran yang lebih terarah.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
+            {LEGAL_LINKS.map(({ label, to }) => (
+              <Link key={to} to={to} className="transition hover:text-ivory">
+                {label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

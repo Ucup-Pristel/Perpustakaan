@@ -22,6 +22,8 @@ const SearchResults = lazy(() => import('./pages/SearchResults'))
 const AdminUpload = lazy(() => import('./pages/AdminUpload'))
 const AdminReview = lazy(() => import('./pages/AdminReview'))
 const Submit = lazy(() => import('./pages/Submit'))
+const Privacy = lazy(() => import('./pages/Privacy'))
+const Terms = lazy(() => import('./pages/Terms'))
 
 function PageLoader() {
   return (
@@ -77,7 +79,7 @@ function NotFound() {
 // Landing (route "/") punya navigasi sendiri; halaman aplikasi memakai Navbar aplikasi.
 // Memakai matchPath, bukan cek pathname mentah, supaya `/library` tidak ikut.
 // Reader (/read/:contentId) tampil tanpa Navbar: toolbar-nya sendiri, bisa disembunyikan.
-const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/field/:fieldId', '/dashboard', '/admin', '/admin/review', '/kirim']
+const APP_ROUTES = ['/library', '/login', '/register', '/forgot-password', '/reset-password', '/search', '/field/:fieldId', '/dashboard', '/admin', '/admin/review', '/kirim', '/privasi', '/ketentuan']
 
 function AppShell() {
   const { pathname } = useLocation()
@@ -102,6 +104,9 @@ function AppShell() {
           <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth adminOnly><AdminUpload /></RequireAuth>} />
           <Route path="/admin/review" element={<RequireAuth adminOnly><AdminReview /></RequireAuth>} />
+          {/* Halaman legal publik; URL-nya didaftarkan di Google Auth Platform → Branding. */}
+          <Route path="/privasi" element={<Privacy />} />
+          <Route path="/ketentuan" element={<Terms />} />
           <Route path="/kirim" element={<RequireAuth roles={['community', 'admin']}><Submit /></RequireAuth>} />
           {/* Tanpa ini, URL salah hanya menampilkan navbar dan halaman kosong. */}
           <Route path="*" element={<NotFound />} />
