@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
-export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const GSI_SRC = 'https://accounts.google.com/gsi/client'
 
 let gsiPromise = null
@@ -37,15 +37,17 @@ export default function GoogleSignInButton({ text = 'signin_with', redirectTo = 
 
   // Callback dipegang lewat ref supaya inisialisasi GSI cukup sekali.
   const onCredential = useRef(null)
-  onCredential.current = async ({ credential }) => {
-    setError('')
-    try {
-      await loginWithGoogle(credential)
-      navigate(redirectTo, { replace: true })
-    } catch (err) {
-      setError(err.message)
+  useEffect(() => {
+    onCredential.current = async ({ credential }) => {
+      setError('')
+      try {
+        await loginWithGoogle(credential)
+        navigate(redirectTo, { replace: true })
+      } catch (err) {
+        setError(err.message)
+      }
     }
-  }
+  }, [loginWithGoogle, navigate, redirectTo])
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) return

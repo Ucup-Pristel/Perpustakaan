@@ -94,7 +94,7 @@ export default function ContentList() {
               const totalPages = Number(content.page_count) || 0
               // Persen hanya dihitung kalau page_count diketahui. Divisor tetap
               // (dulu /22) menghasilkan angka yang salah untuk hampir semua buku.
-              const pct = totalPages > 0 ? Math.round((lastPage / totalPages) * 100) : null
+              const pct = content.content_type === 'epub' ? (lastPage || null) : totalPages > 0 ? Math.round((lastPage / totalPages) * 100) : null
               return (
                 <article key={content.id} className="bg-white rounded-2xl border border-orange-100 shadow-sm p-5 flex flex-col hover:shadow-md transition-shadow">
                   <div className="flex items-start gap-3">
@@ -119,9 +119,9 @@ export default function ContentList() {
                   {/* Reader hanya bisa membuka PDF yang punya file_url. Dulu semua
                       konten diarahkan ke /read/:id, jadi ebook tanpa file dibuka
                       lalu langsung menampilkan error. */}
-                  {content.content_type === 'pdf' && content.file_url ? (
+                  {['pdf', 'epub'].includes(content.content_type) && content.file_url ? (
                     <Link to={`/read/${content.id}`} className="mt-4 inline-flex justify-center items-center gap-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg py-2 text-sm font-medium">
-                      {lastPage ? `Lanjutkan dari hal. ${lastPage}` : 'Buka materi'} <ChevronRight size={16} />
+                      {lastPage ? (content.content_type === 'epub' ? `Lanjutkan (${lastPage}%)` : `Lanjutkan dari hal. ${lastPage}`) : 'Buka materi'} <ChevronRight size={16} />
                     </Link>
                   ) : content.source_url ? (
                     <a href={content.source_url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex justify-center items-center gap-1 rounded-lg border border-amber-300 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50">

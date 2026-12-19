@@ -16,7 +16,7 @@ const TABS = [
   { status: 'approved', label: 'Disetujui' },
   { status: 'rejected', label: 'Ditolak' },
 ]
-const EDITABLE = ['title', 'author', 'description', 'sub_field_id', 'language', 'license', 'source_name', 'source_url']
+const EDITABLE = ['kind', 'title', 'author', 'description', 'sub_field_id', 'language', 'license', 'source_name', 'source_url', 'doi', 'publication']
 
 export default function AdminReview() {
   const { token } = useAuth()
@@ -156,7 +156,13 @@ export default function AdminReview() {
                     ? <img src={row.cover_url} alt="" className="h-28 w-20 shrink-0 rounded-lg border border-amber-100 object-cover" />
                     : <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-xs text-amber-400">Tanpa sampul</div>}
                   <div className="min-w-0 flex-1 space-y-1 text-sm">
-                    <p className="font-semibold text-amber-900">{row.title} <span className="font-normal text-gray-500">#{row.id}</span></p>
+                    <p className="font-semibold text-amber-900">
+                      {row.title} <span className="font-normal text-gray-500">#{row.id}</span>
+                      <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">{row.kind === 'journal' ? 'Jurnal' : 'Buku'} · {row.content_type === 'epub' ? 'EPUB' : 'PDF'}</span>
+                    </p>
+                    {row.kind === 'journal' && (row.publication || row.doi) && (
+                      <p className="text-gray-600">{row.publication}{row.publication && row.doi ? ' · ' : ''}{row.doi && <>DOI {row.doi}</>}</p>
+                    )}
                     <p className="text-gray-600">{row.author || 'Penulis tidak diisi'} · {row.sub_field_name || 'Tanpa kategori'} · {row.language === 'en' ? 'English' : 'Indonesia'}</p>
                     <p><span className="font-semibold text-amber-800">Lisensi:</span> {licenseLabel(row.license) || '—'}</p>
                     <p>
@@ -168,7 +174,7 @@ export default function AdminReview() {
                   </div>
                   <div className="flex shrink-0 flex-col gap-2">
                     {row.status !== 'rejected' && (
-                      <a href={row.file_url} target="_blank" rel="noreferrer noopener" className="rounded-lg px-3 py-1.5 text-center text-xs font-semibold text-amber-800 hover:bg-amber-50">Lihat PDF</a>
+                      <a href={row.file_url} target="_blank" rel="noreferrer noopener" className="rounded-lg px-3 py-1.5 text-center text-xs font-semibold text-amber-800 hover:bg-amber-50">Lihat file</a>
                     )}
                     {row.content_id && <Link to={`/read/${row.content_id}`} className="rounded-lg px-3 py-1.5 text-center text-xs font-semibold text-amber-800 hover:bg-amber-50">Buka di Reader</Link>}
                     {pending && (

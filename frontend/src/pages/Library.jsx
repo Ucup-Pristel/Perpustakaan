@@ -55,10 +55,12 @@ async function buildPreviewState() {
   }
 }
 
-async function fetchLibrary(signal) {
+// kind: '' = semua, 'book' atau 'journal' (difilter di server).
+async function fetchLibrary(signal, kind = '') {
+  const kindParam = kind ? `&kind=${kind}` : ''
   const [fieldsResult, newestResult] = await Promise.allSettled([
     apiFetch('/api/fields', { signal }),
-    apiFetch(`/api/contents?limit=${NEWEST_LIMIT}&page=1`, { signal }),
+    apiFetch(`/api/contents?limit=${NEWEST_LIMIT}&page=1${kindParam}`, { signal }),
   ])
   if (signal.aborted) return null
 
@@ -87,7 +89,7 @@ async function fetchLibrary(signal) {
 
   const categoryResults = fields.length
     ? await Promise.allSettled(fields.map(field =>
-      apiFetch(`/api/contents?limit=${SHELF_LIMIT}&field_id=${encodeURIComponent(field.id)}`, { signal })
+      apiFetch(`/api/contents?limit=${SHELF_LIMIT}&field_id=${encodeURIComponent(field.id)}${kindParam}`, { signal })
     ))
     : []
   if (signal.aborted) return null
@@ -149,6 +151,12 @@ function ShelfSkeleton() {
   )
 }
 
+const KINDS = [
+  { value: '', label: 'Semua' },
+  { value: 'book', label: 'Buku' },
+  { value: 'journal', label: 'Jurnal' },
+]
+
 function Notice({ children, tone = 'warning' }) {
   const warning = tone === 'warning'
   return (
@@ -180,6 +188,7 @@ export default function Library() {
     error: null,
   })
   const [active, setActive] = useState('all')
+  const [kind, setKind] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const { enabled: signedIn, progress, refresh: refreshUserLibrary } = useUserLibrary()
   const recent = signedIn && !state.preview ? progress.slice(0, RECENT_LIMIT) : []
@@ -205,7 +214,7 @@ export default function Library() {
     }
 
     const controller = new AbortController()
-    fetchLibrary(controller.signal)
+    fetchLibrary(controller.signal, kind)
       .then(next => { if (!cancelled && next) setState(next) })
       .catch(error => {
         if (cancelled || error.name === 'AbortError') return
@@ -220,7 +229,7 @@ export default function Library() {
       cancelled = true
       controller.abort()
     }
-  }, [preview, reloadKey])
+  }, [preview, reloadKey, kind])
 
   useEffect(() => {
     if (active === 'all') return
@@ -246,7 +255,21 @@ export default function Library() {
           </p>
         </header>
 
-        <div className="mt-5">
+        <div className="mt-5 inline-flex rounded-full border border-sand bg-cream/60 p-0.5" role="group" aria-label="Jenis koleksi">
+          {KINDS.map(option => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setKind(option.value)}
+              aria-pressed={kind === option.value}
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay ${kind === option.value ? 'bg-charcoal text-ivory' : 'text-ink hover:text-clay-deep'}`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-3">
           <CategoryPills categories={state.fields} active={active} onChange={setActive} />
         </div>
 

@@ -53,10 +53,13 @@ export default function BookCard({ content, priority = false }) {
   const author = content.author || ''
   const failed = Boolean(cover) && failedCover === cover
 
-  const readable = content.content_type === 'pdf' && Boolean(content.file_url)
+  const readable = ['pdf', 'epub'].includes(content.content_type) && Boolean(content.file_url)
+  const epub = content.content_type === 'epub'
   const external = !readable && Boolean(content.source_url)
   const unavailable = !content.preview && !readable && !external
   const resumePage = readable ? lastPage(content.id) : 0
+  // EPUB tidak berhalaman tetap: progress-nya disimpan dalam persen.
+  const resumeLabel = epub ? `Lanjutkan (${resumePage}%)` : `Lanjutkan dari hal. ${resumePage}`
 
   const card = (
     <>
@@ -74,6 +77,12 @@ export default function BookCard({ content, priority = false }) {
         ) : (
           <CoverFallback title={title} author={author} />
         )}
+        {(content.kind === 'journal' || epub) && (
+          <span className="absolute bottom-2 left-2 flex gap-1">
+            {content.kind === 'journal' && <span className="rounded-full bg-charcoal/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-ivory">Jurnal</span>}
+            {epub && <span className="rounded-full bg-ivory/90 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-charcoal">EPUB</span>}
+          </span>
+        )}
         {external && (
           <span className="absolute bottom-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-charcoal/80 text-ivory">
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -88,7 +97,7 @@ export default function BookCard({ content, priority = false }) {
           </p>
         )}
         {resumePage > 0 && (
-          <p className="mt-1 text-[10px] font-semibold text-clay-deep" data-resume-page={resumePage}>Lanjutkan dari hal. {resumePage}</p>
+          <p className="mt-1 text-[10px] font-semibold text-clay-deep" data-resume-page={resumePage}>{resumeLabel}</p>
         )}
       </div>
     </>
@@ -100,19 +109,19 @@ export default function BookCard({ content, priority = false }) {
   return (
     <div className="group/card relative">
       <FavoriteButton content={content} title={title} />
-      <CardLink content={content} title={title} author={author} base={base} cardProps={cardProps} readable={readable} external={external} resumePage={resumePage}>{card}</CardLink>
+      <CardLink content={content} title={title} author={author} base={base} cardProps={cardProps} readable={readable} external={external} resumePage={resumePage} epub={epub}>{card}</CardLink>
     </div>
   )
 }
 
-function CardLink({ content, title, author, base, cardProps, readable, external, resumePage, children: card }) {
+function CardLink({ content, title, author, base, cardProps, readable, external, resumePage, epub, children: card }) {
   if (content.preview) {
     return <div {...cardProps} className={`${base} cursor-default`} aria-label={`${title} (pratinjau pengembangan)`}>{card}</div>
   }
 
   if (readable) {
     return (
-      <Link {...cardProps} to={`/read/${content.id}`} aria-label={`${resumePage ? `Lanjutkan ${title} dari halaman ${resumePage}` : `Baca ${title}`}${author ? ` oleh ${author}` : ''}`} className={base}>
+      <Link {...cardProps} to={`/read/${content.id}`} aria-label={`${resumePage ? `Lanjutkan ${title} ${epub ? `dari ${resumePage}%` : `dari halaman ${resumePage}`}` : `Baca ${title}`}${author ? ` oleh ${author}` : ''}`} className={base}>
         {card}
       </Link>
     )

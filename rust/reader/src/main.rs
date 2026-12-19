@@ -72,6 +72,9 @@ struct Content {
     updated_at: Option<DateTime<Utc>>,
     license: Option<String>,
     source_name: Option<String>,
+    kind: Option<String>,
+    doi: Option<String>,
+    publication: Option<String>,
 }
 
 #[derive(FromRow, Serialize)]
@@ -191,7 +194,7 @@ type Shared = State<Arc<App>>;
 
 // ---------- routes ----------
 
-/// GET /api/contents?page=&limit=&field_id=
+/// GET /api/contents?page=&limit=&field_id=&kind=
 async fn list(State(app): Shared, RawQuery(query): RawQuery) -> Reply {
     let query = query.unwrap_or_default();
     let page = int_in_range(&param(&query, "page"), 1, 100_000)
@@ -203,36 +206,50 @@ async fn list(State(app): Shared, RawQuery(query): RawQuery) -> Reply {
     let field_id = int_in_range(&param(&query, "field_id"), 1, 1_000_000)
         .map_err(|()| bad_request("field_id tidak valid"))?
         .map(|id| id as i32);
+    let kind = match param(&query, "kind") {
+        Param::Missing => None,
+        Param::Text(kind) if kind.is_empty() => None,
+        Param::Text(kind) if kind == "book" || kind == "journal" => Some(kind),
+        _ => return Err(bad_request("kind tidak valid")),
+    };
     let offset = (page - 1) * limit;
 
     let result = async {
         if let Some(field_id) = field_id {
             let total: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM contents c JOIN sub_fields s ON c.sub_field_id = s.id WHERE s.field_id = $1",
+                "SELECT count(*) FROM contents c JOIN sub_fields s ON c.sub_field_id = s.id \
+                 WHERE s.field_id = $1 AND ($2::text IS NULL OR c.kind = $2)",
             )
             .bind(field_id)
+            .bind(&kind)
             .fetch_one(&app.db)
             .await?;
             let rows: Vec<Content> = sqlx::query_as(
-                "SELECT c.* FROM contents c JOIN sub_fields s ON c.sub_field_id = s.id WHERE s.field_id = $1 \
-                 ORDER BY c.id LIMIT $2 OFFSET $3",
+                "SELECT c.* FROM contents c JOIN sub_fields s ON c.sub_field_id = s.id \
+                 WHERE s.field_id = $1 AND ($4::text IS NULL OR c.kind = $4) ORDER BY c.id LIMIT $2 OFFSET $3",
             )
             .bind(field_id)
             .bind(limit)
             .bind(offset)
+            .bind(&kind)
             .fetch_all(&app.db)
             .await?;
             Ok::<_, sqlx::Error>((total, rows))
         } else {
-            let total: i64 = sqlx::query_scalar("SELECT count(*) FROM contents")
-                .fetch_one(&app.db)
-                .await?;
-            let rows: Vec<Content> =
-                sqlx::query_as("SELECT * FROM contents ORDER BY id LIMIT $1 OFFSET $2")
-                    .bind(limit)
-                    .bind(offset)
-                    .fetch_all(&app.db)
-                    .await?;
+            let total: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM contents WHERE ($1::text IS NULL OR kind = $1)",
+            )
+            .bind(&kind)
+            .fetch_one(&app.db)
+            .await?;
+            let rows: Vec<Content> = sqlx::query_as(
+                "SELECT * FROM contents WHERE ($3::text IS NULL OR kind = $3) ORDER BY id LIMIT $1 OFFSET $2",
+            )
+            .bind(limit)
+            .bind(offset)
+            .bind(&kind)
+            .fetch_all(&app.db)
+            .await?;
             Ok((total, rows))
         }
     };

@@ -78,7 +78,7 @@ export default function Dashboard() {
                   <p className="text-sm text-gray-600 mt-1">{item.author || 'Materi ucup-edu-lib'}</p>
                   <p className="text-xs text-gray-500 mt-3">Terakhir dibaca {formatDate(item.updated_at)}</p>
                   <Link to={`/read/${item.content_id}`} className="mt-4 inline-flex items-center justify-center gap-1 rounded-lg bg-amber-500 py-2 text-sm font-medium text-white hover:bg-amber-600">
-                    Lanjutkan dari hal. {item.last_page_read || 1} <ChevronRight size={16} />
+                    {item.content_type === 'epub' ? `Lanjutkan (${item.last_page_read || 1}%)` : `Lanjutkan dari hal. ${item.last_page_read || 1}`} <ChevronRight size={16} />
                   </Link>
                 </article>
               ))}
