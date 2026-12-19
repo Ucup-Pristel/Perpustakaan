@@ -37,6 +37,40 @@ export class ApiError extends Error {
   }
 }
 
+// Bacaan publik (katalog, bidang, pencarian) di-cache nginx + Cloudflare + browser,
+// jadi perubahan katalog baru terlihat publik setelah ±2-3 menit (infra/nginx/prod.conf).
+// Supaya admin yang baru upload/approve/edit/hapus langsung melihat hasilnya, browser
+// itu menandai waktu perubahannya, lalu selama CATALOG_FRESH_MS bacaan publik diberi
+// `fresh=<waktu>`: URL baru = cache miss di semua lapisan. Nilainya tetap selama
+// jendela itu, jadi cache tetap terpakai sampai ada perubahan berikutnya.
+const CATALOG_WRITE_RE = /^\/api\/(admin|submissions|contents)(\/|\?|$)/
+const PUBLIC_READ_RE = /^\/api\/(contents|fields|subfields|search)(\/|\?|$)/
+const CATALOG_CHANGED_KEY = 'edulib_catalog_changed_at'
+export const CATALOG_FRESH_MS = 5 * 60 * 1000
+
+function readCatalogChangedAt() {
+  try {
+    return Number(localStorage.getItem(CATALOG_CHANGED_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
+export function markCatalogChanged(now = Date.now()) {
+  try {
+    localStorage.setItem(CATALOG_CHANGED_KEY, String(now))
+  } catch {
+    // localStorage tidak tersedia (mode privat ketat): cukup tunggu cache habis.
+  }
+}
+
+export function withCatalogFreshness(path, method = 'GET', now = Date.now()) {
+  if (method.toUpperCase() !== 'GET' || !PUBLIC_READ_RE.test(path)) return path
+  const changedAt = readCatalogChangedAt()
+  if (!changedAt || now - changedAt > CATALOG_FRESH_MS) return path
+  return `${path}${path.includes('?') ? '&' : '?'}fresh=${changedAt}`
+}
+
 /**
  * Wrapper fetch tunggal untuk semua panggilan API.
  *
@@ -65,9 +99,10 @@ export async function apiFetch(path, { token, headers, ...opts } = {}) {
     finalHeaders['Content-Type'] = 'application/json'
   }
 
+  const method = (opts.method || 'GET').toUpperCase()
   let res
   try {
-    res = await fetch(`${API_URL}${path}`, { ...opts, headers: finalHeaders })
+    res = await fetch(`${API_URL}${withCatalogFreshness(path, method)}`, { ...opts, headers: finalHeaders })
   } catch (err) {
     if (err.name === 'AbortError') throw err
     throw new ApiError('Tidak dapat menghubungi server. Cek koneksi internet.', 0)
@@ -92,5 +127,6 @@ export async function apiFetch(path, { token, headers, ...opts } = {}) {
   }
 
   if (!res.ok) throw new ApiError(json?.message || `Server membalas ${res.status}`, res.status)
+  if (method !== 'GET' && method !== 'HEAD' && CATALOG_WRITE_RE.test(path)) markCatalogChanged()
   return json
 }
