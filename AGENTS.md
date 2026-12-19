@@ -128,7 +128,7 @@ For production/staging infrastructure, inspect:
 
 For CI/CD, inspect:
 - .github/workflows/deploy-backend.yml
-- infra/deploy/edulib-deploy, scripts/deploy-docker.sh, infra/README-deploy.md
+- infra/deploy/edulib-deploy, infra/deploy/setup-vps.sh, scripts/deploy-docker.sh, infra/README-deploy.md
 - test/portable-rehearsal.sh
 
 Legacy (PM2 era, not production anymore):
