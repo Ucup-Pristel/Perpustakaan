@@ -118,7 +118,16 @@ Di **VPS lama**:
 sudo bash /opt/edulib/prod-source/scripts/move-vps.sh <IP-VPS-BARU>
 ```
 
-Skrip meminta password root VPS baru satu kali, lalu minta kamu mengetik IP baru sebagai konfirmasi. Setelah itu:
+Skrip meminta password root VPS baru satu kali, lalu minta kamu mengetik IP baru sebagai konfirmasi.
+
+Kalau VPS baru memakai **SSH key** (bukan password), skrip otomatis memakai key milik root di VPS lama (`/root/.ssh/id_ed25519`), jadi tidak ada pertanyaan password. Siapkan sekali di VPS lama:
+
+```bash
+sudo test -f /root/.ssh/id_ed25519 || sudo ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519
+sudo cat /root/.ssh/id_ed25519.pub
+```
+
+Tempel hasilnya di Linode saat membuat VPS baru (kolom **SSH Keys / Authorized Keys**), atau ke `/root/.ssh/authorized_keys` di VPS baru. Tes: `sudo ssh root@<IP-VPS-BARU> hostname`. SSH di port lain: jalankan skrip dengan `sudo SSH_PORT=<port> bash .../move-vps.sh <IP>`. Setelah itu:
 
 1. **Tanpa downtime**: install Docker di VPS baru, kirim `prod.env`, TLS dan cron backup, clone repo di commit yang sama, build image, nyalakan PostgreSQL kosong.
 2. **Downtime mulai**: stop api + reader di VPS lama (supaya tidak ada data yang tertulis setelah backup), backup, verify (restore test).
