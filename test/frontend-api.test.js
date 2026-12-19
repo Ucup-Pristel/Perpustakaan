@@ -42,3 +42,37 @@ test('API preserves aborts, rate limits, JSON and multipart boundaries', async t
   fetchMock.mock.mockImplementation(async () => new Response('', { status: 429 }));
   await assert.rejects(api.apiFetch('/api/test'), { status: 429 });
 });
+
+test('catalog write bypasses public read caches in this browser for 5 minutes', async t => {
+  const api = await load();
+  const store = new Map();
+  const previous = Object.getOwnPropertyDescriptor(global, 'localStorage');
+  Object.defineProperty(global, 'localStorage', {
+    configurable: true,
+    value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+  });
+  t.after(() => (previous ? Object.defineProperty(global, 'localStorage', previous) : delete global.localStorage));
+  const urls = [];
+  t.mock.method(global, 'fetch', async url => { urls.push(url); return Response.json({ data: [] }); });
+
+  await api.apiFetch('/api/contents?limit=12&page=1');
+  assert.equal(urls.at(-1), '/api/contents?limit=12&page=1');
+
+  // Non-catalog writes and failed writes do not mark anything.
+  await api.apiFetch('/api/activity/notes', { method: 'POST', token: 't', body: '{}' });
+  assert.equal(store.size, 0);
+
+  await api.apiFetch('/api/submissions/review', { method: 'POST', token: 't', body: '{}' });
+  const changedAt = Number(store.get('edulib_catalog_changed_at'));
+  assert.ok(changedAt > 0);
+
+  await api.apiFetch('/api/contents?limit=12&page=1');
+  assert.equal(urls.at(-1), `/api/contents?limit=12&page=1&fresh=${changedAt}`);
+  await api.apiFetch('/api/fields');
+  assert.equal(urls.at(-1), `/api/fields?fresh=${changedAt}`);
+  await api.apiFetch('/api/activity/summary', { token: 't' });
+  assert.equal(urls.at(-1), '/api/activity/summary');
+
+  assert.equal(api.withCatalogFreshness('/api/search?q=a', 'GET', changedAt + api.CATALOG_FRESH_MS + 1), '/api/search?q=a');
+  assert.equal(api.withCatalogFreshness('/api/contents', 'POST', changedAt), '/api/contents');
+});
