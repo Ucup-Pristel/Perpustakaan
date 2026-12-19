@@ -313,14 +313,15 @@ Old = current Docker VPS (`OLD`). New = fresh VPS (`NEW`).
 - After NEW has accepted writes, the two databases diverge. Going back to OLD **loses** every write made on NEW, unless you freeze NEW, back it up and restore it into an emptied OLD DB (same procedure in reverse). That reverse restore needs OLD's volume reset (step 4 on OLD), which is destructive. It requires an explicit PM decision.
 - There is no merge tool. Never run both APIs against live traffic.
 
-## 7. Releases and CI/CD during the migration
+## 7. Releases and CI/CD
 
-`.github/workflows/deploy-backend.yml` (changed in this branch):
+`.github/workflows/deploy-backend.yml`:
 
-- `push` to `main`, and `pull_request` to `main`, run **only** the `test` job: backend syntax checks, frontend lint/build, the complete `test/*.test.js` suite with `--test-concurrency=1` and an ephemeral PostgreSQL service (including real import/rollback tests), `npm audit --omit=dev --audit-level=high`, and the isolated Docker recovery rehearsal. Frontend changes also trigger this gate. CI installs frontend dependencies and requires Chrome/WebSocket (Node 22); Hero, Library and Reader suites fail rather than skip when prerequisites are missing. Frontend deployment remains separate in the Azure Static Web Apps workflow.
+- `pull_request` to `main` runs **only** the `test` job: backend syntax checks, frontend lint/build, the complete `test/*.test.js` suite with `--test-concurrency=1` and an ephemeral PostgreSQL service (including real import/rollback tests), `npm audit --omit=dev --audit-level=high`, and the isolated Docker recovery rehearsal. Frontend changes also trigger this gate. CI installs frontend dependencies and requires Chrome/WebSocket (Node 22); Hero, Library and Reader suites fail rather than skip when prerequisites are missing. Frontend deployment remains separate in the Azure Static Web Apps workflow.
+- `push` to `main` runs `test`, then `deploy-staging`, then `deploy-production` (waits for the Owner's approval in the `production` environment). Both deploy jobs are off until the repository variable `DEPLOY_ENABLED` is `true`. They SSH to a forced-command wrapper (`infra/deploy/edulib-deploy`) that runs `scripts/deploy-docker.sh`: build, backup (production), guarded migration, `up --wait`. Setup, first deploy and rollback: `infra/README-deploy.md` (Indonesian).
 - The legacy PM2 deploy job runs only through **Actions, then Run workflow** on `main` with the input `deploy legacy pm2`. It uses the `legacy-production` environment.
-- PM setup in GitHub settings: create environment `legacy-production`, add the PM as **required reviewer**, restrict it to branch `main`, and move `VPS_HOST`, `VPS_USERNAME`, `VPS_PASSWORD` from repository secrets into that environment. Until then, the typed phrase and the `main` branch check are the only guards.
-- Nothing deploys to the Docker VPS automatically. A Docker release is a PM-approved **commit SHA** that has a green `test` run and a passing `test/portable-rehearsal.sh`. The operator applies it by hand:
+
+Manual release (same steps the workflow runs, for when GitHub is unavailable):
 
 ```bash
 cd /opt/edulib/source && sudo git fetch && sudo git checkout <approved-sha>

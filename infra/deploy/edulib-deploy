@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#
+# SSH entry point for the GitHub Actions backend deploy (infra/README-deploy.md).
+# Installed ONCE by the owner as root:
+#   sudo install -m 0755 -o root -g root infra/deploy/edulib-deploy /usr/local/sbin/edulib-deploy
+# Each deploy key in ~edulib-deploy/.ssh/authorized_keys is forced to one environment:
+#   restrict,command="sudo -n /usr/local/sbin/edulib-deploy staging \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 ...
+# The SSH client only sends the commit SHA. This wrapper accepts nothing else.
+#
+# It moves the checkout to that SHA (only if it is still the tip of origin/main)
+# and then runs scripts/deploy-docker.sh from that commit.
+set -Eeuo pipefail
+umask 022
+
+die() { printf '[edulib-deploy] ERROR %s\n' "$*" >&2; exit 1; }
+log() { printf '[edulib-deploy] %s %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
+
+[ "$(id -u)" -eq 0 ] || die "must run as root (via sudo)"
+[ "$#" -eq 2 ] || die "usage: edulib-deploy <staging|prod> <commit-sha>"
+
+TARGET="$1"
+SHA="$(printf '%s' "$2" | tr -d '[:space:]')"
+case "$TARGET" in
+  staging) DIR=/opt/edulib/source ;;
+  prod)    DIR=/opt/edulib/prod-source ;;
+  *)       die "unknown target: $TARGET" ;;
+esac
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "expected a full 40-character commit SHA"
+[ -d "$DIR/.git" ] || die "missing checkout: $DIR"
+
+# One deploy per target at a time.
+exec 9> "/run/lock/edulib-deploy-$TARGET.lock"
+flock -n 9 || die "another $TARGET deploy is running"
+
+g() { git -c safe.directory="$DIR" -C "$DIR" "$@"; }
+
+log "$TARGET: fetching origin/main"
+g fetch --quiet origin main
+TIP="$(g rev-parse origin/main)"
+if [ "$SHA" != "$TIP" ]; then
+  # An older run (late approval, slow test) must never roll the server back.
+  log "$TARGET: skip, $SHA is no longer the tip of main ($TIP); the newer run deploys"
+  exit 0
+fi
+
+# Last release that finished (written by deploy-docker.sh), so a retry after a
+# failed run still compares against what is really running.
+STATE="/opt/edulib/deployed-$TARGET.sha"
+PREV_SHA="$(cat "$STATE" 2>/dev/null || g rev-parse HEAD)"
+g checkout --quiet --detach "$SHA"
+# PostgreSQL runs this bind-mounted script as a non-root user (README-portable section 2).
+chmod 0755 "$DIR/infra/postgres/init-app-role.sh"
+log "$TARGET: checkout $PREV_SHA -> $SHA"
+
+cd "$DIR"
+export PREV_SHA STATE
+exec bash "$DIR/scripts/deploy-docker.sh" "$TARGET"
