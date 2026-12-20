@@ -282,7 +282,7 @@ sudo env EDULIB_ENV_FILE=/opt/edulib/prod.env scripts/pg-portable.sh verify /var
 
 If verify is killed hard (SIGKILL, host crash), drop the leftover `edulib_verify_*` database by hand. Never drop anything else.
 
-**Offsite (required).** A backup on the same VPS dies with the VPS. Copy each verified dump plus its `.sha256` to storage outside this provider account, e.g. a **private** R2 bucket separate from the public media bucket, using its own write-only key. Encrypt before upload (`age` or `gpg`): dumps contain emails and password hashes. Keep at least 14 daily and 8 weekly copies offsite. No offsite tooling is included in this repo; choose and set it up before cutover.
+**Offsite (required).** A backup on the same VPS dies with the VPS. Copy each verified dump plus its `.sha256` to storage outside this provider account, e.g. a **private** R2 bucket separate from the public media bucket, using its own write-only key. Encrypt before upload (`age` or `gpg`): dumps contain emails and password hashes. Keep at least 14 daily and 8 weekly copies offsite. `scripts/backup-offsite.sh` does this for Google Cloud Storage (openssl encryption, write-only HMAC key, 60-day bucket lifecycle); setup in `infra/README-gcp.md`.
 
 ## 6. VPS-to-VPS relocation (PostgreSQL to PostgreSQL)
 
