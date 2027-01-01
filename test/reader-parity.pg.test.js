@@ -95,10 +95,14 @@ test('reader answers exactly like Express', { skip, timeout: 120000 }, async (t)
   })));
   await db.raw('ANALYZE');
 
-  // Port tetap di luar 3000/3101; test CI berjalan berurutan.
-  const bases = ['http://127.0.0.1:38411', 'http://127.0.0.1:38412'];
-  await start(process.execPath, ['backend/server.js'], { ...env, PORT: '38411' }, `${bases[0]}/api/health`);
-  await start(READER_BIN, [], { ...env, PORT: '38412' }, `${bases[1]}/healthz`);
+  // Port tetap di luar 3000/3101 dan DI BAWAH rentang port ephemeral Linux
+  // (32768-60999): koneksi keluar (misalnya pool PostgreSQL milik Express)
+  // bisa memakai port dalam rentang itu sebagai port sumber, lalu reader gagal
+  // bind dengan AddrInUse. Test CI berjalan berurutan.
+  const ports = ['28411', '28412'];
+  const bases = ports.map((port) => `http://127.0.0.1:${port}`);
+  await start(process.execPath, ['backend/server.js'], { ...env, PORT: ports[0] }, `${bases[0]}/api/health`);
+  await start(READER_BIN, [], { ...env, PORT: ports[1] }, `${bases[1]}/healthz`);
 
   let client = 0;
   const compare = async (target) => {
