@@ -29,19 +29,26 @@ SRC=/opt/edulib/prod-source
 REPO_URL="${REPO_URL:-https://github.com/Ucup-Pristel/Perpustakaan.git}"
 
 FROZEN=0
+WORK=""
+SOCK=""
 log() { printf '\n[move-vps] %s %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 die() { printf '\n[move-vps] ERROR %s\n' "$*" >&2; exit 1; }
-on_err() {
-  printf '\n[move-vps] GAGAL di baris %s.\n' "$1" >&2
-  if [ "$FROZEN" = 1 ]; then
+# Runs on every exit, so a `die` after the freeze also prints the rollback.
+on_exit() {
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ "$FROZEN" = 1 ]; then
     cat >&2 <<EOF
+
 [move-vps] Production LAMA masih di-stop (api + reader). DNS belum diubah.
 [move-vps] Untuk batal dan menyalakan lagi production lama:
 [move-vps]   cd $SRC && sudo docker compose --env-file $ENV_FILE -f infra/compose.prod.yaml start api reader
 EOF
   fi
+  if [ -n "$SOCK" ]; then ssh -S "$SOCK" -O exit "root@$NEW_IP" 2>/dev/null || true; fi
+  if [ -n "$WORK" ]; then rm -rf "$WORK"; fi
 }
-trap 'on_err $LINENO' ERR
+trap on_exit EXIT
+trap 'printf "\n[move-vps] GAGAL di baris %s.\n" "$LINENO" >&2' ERR
 
 [ "$(id -u)" -eq 0 ] || die "jalankan dengan sudo"
 [[ "$NEW_IP" =~ ^[0-9a-fA-F:.]+$ ]] || die "usage: sudo bash scripts/move-vps.sh <IP-VPS-BARU>"
@@ -60,13 +67,27 @@ ACME_DIR="$(grep '^ACME_WEBROOT=' "$ENV_FILE" | cut -d= -f2-)"
 # One SSH connection for everything: the password (if any) is asked once.
 WORK="$(mktemp -d)"
 SOCK="$WORK/ssh.sock"
-cleanup() { ssh -S "$SOCK" -O exit "root@$NEW_IP" 2>/dev/null || true; rm -rf "$WORK"; }
-trap cleanup EXIT
 SSH_OPTS=(-p "$SSH_PORT" -o ControlPath="$SOCK" -o ServerAliveInterval=30 -o StrictHostKeyChecking=accept-new)
 log "menghubungkan ke root@$NEW_IP (kalau diminta, masukkan password root VPS baru)"
 ssh "${SSH_OPTS[@]}" -o ControlMaster=yes -o ControlPersist=yes -fN "root@$NEW_IP"
 r() { ssh "${SSH_OPTS[@]}" "root@$NEW_IP" "$@"; }        # remote command reads our stdin
 rn() { ssh -n "${SSH_OPTS[@]}" "root@$NEW_IP" "$@"; }    # never touches our stdin
+# Runs the script on our stdin (a heredoc) on the new VPS. The script is
+# uploaded first and run with stdin on /dev/null: piped into `bash -s`,
+# `docker compose exec -T`/`run` inside it would read the rest of the script
+# as their own input, and the remaining lines would silently never run.
+rscript() {
+  local f args="" a
+  f="$(r 'f=$(mktemp /tmp/edulib-move.XXXXXX) && cat > "$f" && echo "$f"')"
+  for a in "$@"; do args+=" $(printf '%q' "$a")"; done
+  if rn "bash $f$args"; then
+    rn "rm -f $f"
+  else
+    a=$?
+    rn "rm -f $f" || true
+    return "$a"
+  fi
+}
 
 [ "$(rn hostname -I | awk '{print $1}')" != "$(hostname -I | awk '{print $1}')" ] || die "IP baru sama dengan VPS ini"
 rn 'test ! -e /opt/edulib/prod.env' || die "VPS baru sudah punya /opt/edulib/prod.env. Dihentikan supaya tidak menimpa apa pun."
@@ -88,7 +109,7 @@ read -r answer
 
 # ---------- 1. Prepare the new VPS (no downtime) ----------
 log "1/4 install Docker + git di VPS baru (kalau belum ada)"
-r bash -s <<'REMOTE'
+rscript <<'REMOTE'
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
@@ -107,14 +128,18 @@ install -d -m 0755 /opt/edulib
 install -d -m 0700 /var/backups/edulib
 REMOTE
 
-log "1/4 kirim prod.env, TLS, ACME dan cron backup"
-tar -C / -cf - "${ENV_FILE#/}" "${TLS_DIR#/}" "${ACME_DIR#/}" | r 'tar -C / -xf - && chmod 600 /opt/edulib/prod.env'
+log "1/4 kirim prod.env, TLS, ACME, konfigurasi backup offsite dan cron backup"
+EXTRA=()
+for f in /opt/edulib/offsite.env /opt/edulib/offsite.pass; do
+  if [ -f "$f" ]; then EXTRA+=("${f#/}"); fi
+done
+tar -C / -cf - "${ENV_FILE#/}" "${TLS_DIR#/}" "${ACME_DIR#/}" "${EXTRA[@]}" | r 'tar -C / -xf - && chmod 600 /opt/edulib/prod.env'
 if [ -f /etc/cron.d/edulib-backup ]; then
   r 'cat > /etc/cron.d/edulib-backup' < /etc/cron.d/edulib-backup
 fi
 
 log "1/4 clone repo di commit $SHA, build image, nyalakan PostgreSQL kosong"
-r bash -s -- "$REPO_URL" "$SHA" <<'REMOTE'
+rscript "$REPO_URL" "$SHA" <<'REMOTE'
 set -Eeuo pipefail
 cd /opt/edulib
 [ -d prod-source/.git ] || git clone -q "$1" prod-source
@@ -134,10 +159,11 @@ FROZEN=1
 dc stop api reader
 
 log "2/4 backup terakhir + verify (restore test)"
-DUMP="$(EDULIB_ENV_FILE="$ENV_FILE" scripts/pg-portable.sh backup | tail -1)"
+DUMP="$(EDULIB_ENV_FILE="$ENV_FILE" scripts/pg-portable.sh backup < /dev/null | tail -1)"
 [ -f "$DUMP" ] || die "file backup tidak ditemukan: $DUMP"
-EDULIB_ENV_FILE="$ENV_FILE" scripts/pg-portable.sh verify "$DUMP"
-EDULIB_ENV_FILE="$ENV_FILE" scripts/pg-portable.sh report > "$WORK/old.report"
+EDULIB_ENV_FILE="$ENV_FILE" scripts/pg-portable.sh verify "$DUMP" < /dev/null
+EDULIB_ENV_FILE="$ENV_FILE" scripts/pg-portable.sh report < /dev/null > "$WORK/old.report"
+[ -s "$WORK/old.report" ] || die "report database lama kosong"
 
 # ---------- 3. Restore on the new VPS ----------
 log "3/4 kirim backup ke VPS baru"
@@ -145,7 +171,7 @@ NAME="$(basename "$DUMP")"
 tar -C "$(dirname "$DUMP")" -cf - "$NAME" "$NAME.sha256" | r 'tar -C /var/backups/edulib -xf -'
 
 log "3/4 restore + bandingkan isi database"
-r bash -s -- "$NAME" > "$WORK/new.report" <<'REMOTE'
+rscript "$NAME" > "$WORK/new.report" <<'REMOTE'
 set -Eeuo pipefail
 cd /var/backups/edulib && sha256sum -c --quiet "$1.sha256" >&2
 cd /opt/edulib/prod-source
@@ -153,11 +179,12 @@ export EDULIB_ENV_FILE=/opt/edulib/prod.env
 CONFIRM_RESTORE=edulib-prod/edulib scripts/pg-portable.sh restore "/var/backups/edulib/$1" >&2
 scripts/pg-portable.sh report
 REMOTE
+[ -s "$WORK/new.report" ] || die "report database baru kosong (restore atau report tidak selesai)"
 diff "$WORK/old.report" "$WORK/new.report" >&2 || die "isi database lama dan baru BERBEDA. VPS baru jangan dipakai."
 log "isi database identik (tabel, jumlah baris, checksum, sequence)"
 
 log "3/4 nyalakan stack di VPS baru"
-r bash -s -- "$SHA" <<'REMOTE'
+rscript "$SHA" <<'REMOTE'
 set -Eeuo pipefail
 cd /opt/edulib/prod-source
 DC="docker compose --env-file /opt/edulib/prod.env -f infra/compose.prod.yaml"
