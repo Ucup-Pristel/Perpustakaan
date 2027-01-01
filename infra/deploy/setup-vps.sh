@@ -12,6 +12,7 @@ set -Eeuo pipefail
 umask 077
 
 die() { printf 'ERROR %s\n' "$*" >&2; exit 1; }
+trap 'printf "ERROR setup-vps.sh gagal di baris %s\n" "$LINENO" >&2' ERR
 [ "$(id -u)" -eq 0 ] || die "jalankan dengan sudo"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,12 +46,22 @@ for d in /opt/edulib/source /opt/edulib/prod-source; do
 done
 
 IP="$(hostname -I | awk '{print $1}')"
-PORT="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"
+# `sshd -T` refuses to run without /run/sshd, which Ubuntu 24.04 (socket-activated
+# ssh) may not have. Read the config once into a variable: no pipe into an early
+# `exit`/`grep -q`, whose SIGPIPE would abort the script under pipefail.
+[ -d /run/sshd ] || install -d -m 0755 /run/sshd
+SSHD_CFG="$(sshd -T 2>/dev/null || true)"
+PORT="$(awk '$1=="port" && !p {p=$2} END {print p}' <<< "$SSHD_CFG")"
+PORT="${PORT:-22}"
 HOSTKEY="$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
 if [ "${PORT:-22}" = 22 ]; then KNOWN="$IP $HOSTKEY"; else KNOWN="[$IP]:$PORT $HOSTKEY"; fi
 
 warn=""
-sshd -T 2>/dev/null | grep -qx 'passwordauthentication no' || warn="PERINGATAN: login password SSH masih aktif. Matikan dulu sebelum membuka port SSH untuk semua IP."
+if [ -z "$SSHD_CFG" ]; then
+  warn="PERINGATAN: konfigurasi sshd tidak bisa dibaca (port dianggap 22). Cek manual: sudo sshd -T | grep -E '^(port|passwordauthentication)'"
+elif ! grep -qx 'passwordauthentication no' <<< "$SSHD_CFG"; then
+  warn="PERINGATAN: login password SSH masih aktif. Matikan dulu sebelum membuka port SSH untuk semua IP."
+fi
 
 cat <<EOF
 
